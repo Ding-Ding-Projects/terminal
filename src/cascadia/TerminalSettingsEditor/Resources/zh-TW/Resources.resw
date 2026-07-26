@@ -2784,6 +2784,22 @@
     <value>輸入以篩選圖示</value>
     <comment>Placeholder text for a text box to filter and select an icon.</comment>
   </data>
+  <data name="IconPicker_BuiltInIconFilterStatus.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>圖示篩選狀態</value>
+    <comment>Accessible name for live validation and result-count feedback below the built-in icon filter.</comment>
+  </data>
+  <data name="IconPicker_BuiltInIconInvalidRegex" xml:space="preserve">
+    <value>圖示正規表示式無效。請開啟建立器以查看詳細資料。</value>
+    <comment>Inline error shown when the built-in icon regular-expression filter cannot be evaluated.</comment>
+  </data>
+  <data name="IconPicker_BuiltInIconBudgetExceeded" xml:space="preserve">
+    <value>圖示篩選已在本機安全限制停止。請縮小模式範圍。</value>
+    <comment>Inline warning shown when bounded local regular-expression filtering reaches its total time budget.</comment>
+  </data>
+  <data name="IconPicker_BuiltInIconNoMatches" xml:space="preserve">
+    <value>沒有內建圖示符合此篩選條件。</value>
+    <comment>Inline status shown when the built-in icon filter has no results.</comment>
+  </data>
   <data name="Profile_DragDropDelimiter.Header" xml:space="preserve">
     <value>拖放分隔符號</value>
     <comment>Header for a control to set the delimiter used when dragging multiple files into the terminal.</comment>
@@ -2792,4 +2808,188 @@
     <value>這些文字會插入多個丟入終端機的檔案路徑之間。</value>
     <comment>A description for what the "drag drop delimiter" setting does.</comment>
   </data>
+  <data name="Nav_MaterialIntegration.Content" xml:space="preserve"><value>Material 同工具</value></data>
+  <data name="Nav_MaterialIntegration.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>調校 Material 外觀、整合、版本、Regex 同通知</value></data>
+  <data name="Material_Language_Title.Text" xml:space="preserve"><value>語言同個性</value></data>
+  <data name="Material_Language_Description.Text" xml:space="preserve"><value>揀英文、香港廣東話，或者精簡雙語；兩種語言嘅盞鬼程度可以分開調校。</value></data>
+  <data name="Material_Language_Mode.Text" xml:space="preserve"><value>語言模式</value></data>
+  <data name="Material_Funny_English.Text" xml:space="preserve"><value>英文盞鬼程度</value></data>
+  <data name="Material_Funny_Cantonese.Text" xml:space="preserve"><value>廣東話盞鬼程度</value></data>
+  <data name="Material_LanguageMode_english.Content" xml:space="preserve"><value>英文</value></data>
+  <data name="Material_LanguageMode_cantonese.Content" xml:space="preserve"><value>香港廣東話</value></data>
+  <data name="Material_LanguageMode_bilingual.Content" xml:space="preserve"><value>英文 + 廣東話</value></data>
+  <data name="Material_Appearance_Title.Text" xml:space="preserve"><value>Material 3 Expressive 外觀</value></data>
+  <data name="Material_Appearance_Description.Text" xml:space="preserve"><value>即時預覽密度、主色、字體、大小、粗幼、圓角同間距。</value></data>
+  <data name="Material_Appearance_Density.Text" xml:space="preserve"><value>密度</value></data>
+  <data name="Material_Appearance_Accent.Text" xml:space="preserve"><value>主色</value></data>
+  <data name="Material_Appearance_Font.Text" xml:space="preserve"><value>介面字體</value></data>
+  <data name="Material_Appearance_FontScale.Text" xml:space="preserve"><value>字體比例</value></data>
+  <data name="Material_Appearance_FontWeight.Text" xml:space="preserve"><value>字體粗幼</value></data>
+  <data name="Material_Appearance_Reset.Content" xml:space="preserve"><value>重設外觀</value></data>
+  <data name="Material_Density_compact.Content" xml:space="preserve"><value>緊密</value></data>
+  <data name="Material_Density_comfortable.Content" xml:space="preserve"><value>舒適</value></data>
+  <data name="Material_Density_spacious.Content" xml:space="preserve"><value>寬鬆</value></data>
+  <data name="Material_ElementEditor_Title.Text" xml:space="preserve"><value>逐件元素外觀編輯器</value></data>
+  <data name="Material_ElementEditor_Description.Text" xml:space="preserve"><value>逐件自訂工具列、表面、按鈕、搜尋同通知嘅字體、顏色、大小、圓角同間距。</value></data>
+  <data name="Material_ElementEditor_Apply.Content" xml:space="preserve"><value>套用到元素</value></data>
+  <data name="Material_ElementEditor_Reset.Content" xml:space="preserve"><value>重設元素自訂</value></data>
+  <data name="Material_Integrations_Title.Text" xml:space="preserve"><value>GitHub Desktop 同外部編輯器</value></data>
+  <data name="Material_Integrations_Description.Text" xml:space="preserve"><value>喺 GitHub Desktop 開啟目前終端機倉庫，或者用你揀嘅編輯器打開 Terminal 設定。</value></data>
+  <data name="Material_ExternalEditor_Browse.Content" xml:space="preserve"><value>揀編輯器</value></data>
+  <data name="Material_ExternalEditor_Open.Content" xml:space="preserve"><value>開啟設定</value></data>
+  <data name="Material_GitHubDesktop_Open.Content" xml:space="preserve"><value>喺 GitHub Desktop 開啟目前倉庫</value></data>
+  <data name="Material_GitHubDesktop_Browse.Content" xml:space="preserve"><value>揀 GitHub Desktop 執行檔</value></data>
+  <data name="Material_Notice_GitHubDesktopSelected_English" xml:space="preserve"><value>GitHub Desktop selected</value></data>
+  <data name="Material_Notice_GitHubDesktopSelected_Cantonese" xml:space="preserve"><value>已揀好 GitHub Desktop</value></data>
+  <data name="Material_History_Title.Text" xml:space="preserve"><value>本機版本記錄</value></data>
+  <data name="Material_History_Description.Text" xml:space="preserve"><value>用隔離嘅本機 Git 倉庫瀏覽、標籤、比較、還原、修剪同匯出完整設定快照。</value></data>
+  <data name="Material_History_Snapshot.Content" xml:space="preserve"><value>建立快照</value></data>
+  <data name="Material_History_Refresh.Content" xml:space="preserve"><value>重新整理</value></data>
+  <data name="Material_History_Restore.Content" xml:space="preserve"><value>還原所選版本</value></data>
+  <data name="Material_History_Export.Content" xml:space="preserve"><value>匯出版本記錄</value></data>
+  <data name="Material_Notifications_Title.Text" xml:space="preserve"><value>通知中心</value></data>
+  <data name="Material_Notifications_Description.Text" xml:space="preserve"><value>角落通知退場之後，進度、成功、警告同錯誤訊息仍然有得翻查。</value></data>
+  <data name="Material_Notifications_Test.Content" xml:space="preserve"><value>試下通知</value></data>
+  <data name="Material_Notifications_Clear.Content" xml:space="preserve"><value>清除記錄</value></data>
+  <data name="Material_Appearance_InvalidAccent.Text" xml:space="preserve"><value>請用 #RRGGBB 或 #AARRGGBB 十六進位格式。</value></data>
+  <data name="Material_Language_Mode_Input.AutomationProperties.Name" xml:space="preserve"><value>語言模式</value></data>
+  <data name="Material_Funny_English_Input.AutomationProperties.Name" xml:space="preserve"><value>英文盞鬼程度</value></data>
+  <data name="Material_Funny_English_Input.Header" xml:space="preserve"><value>1 = 專業 · 5 = 最盞鬼</value></data>
+  <data name="Material_Funny_Cantonese_Input.AutomationProperties.Name" xml:space="preserve"><value>廣東話盞鬼程度</value></data>
+  <data name="Material_Funny_Cantonese_Input.Header" xml:space="preserve"><value>1 = 專業 · 5 = 最盞鬼</value></data>
+  <data name="Material_Appearance_Density_Input.AutomationProperties.Name" xml:space="preserve"><value>介面密度</value></data>
+  <data name="Material_Appearance_Accent_Input.AutomationProperties.Name" xml:space="preserve"><value>Material 主色</value></data>
+  <data name="Material_Appearance_Accent_Input.Header" xml:space="preserve"><value>sRGB 十六進位</value></data>
+  <data name="Material_Appearance_Font_Input.AutomationProperties.Name" xml:space="preserve"><value>介面字體</value></data>
+  <data name="Material_Appearance_FontScale_Input.AutomationProperties.Name" xml:space="preserve"><value>介面字體比例</value></data>
+  <data name="Material_Appearance_FontScale_Input.Header" xml:space="preserve"><value>80%–150%</value></data>
+  <data name="Material_Appearance_FontWeight_Input.AutomationProperties.Name" xml:space="preserve"><value>介面字體粗幼</value></data>
+  <data name="Material_Appearance_FontWeight_Input.Header" xml:space="preserve"><value>100–900</value></data>
+  <data name="Material_Element_Target_Input.AutomationProperties.Name" xml:space="preserve"><value>要自訂嘅元素</value></data>
+  <data name="Material_Element_Target_Input.Header" xml:space="preserve"><value>元素</value></data>
+  <data name="Material_Element_Target_Toolbar.Content" xml:space="preserve"><value>工具列</value></data>
+  <data name="Material_Element_Target_Surface.Content" xml:space="preserve"><value>表面</value></data>
+  <data name="Material_Element_Target_Button.Content" xml:space="preserve"><value>按鈕</value></data>
+  <data name="Material_Element_Target_Search.Content" xml:space="preserve"><value>搜尋</value></data>
+  <data name="Material_Element_Target_Notification.Content" xml:space="preserve"><value>通知</value></data>
+  <data name="Material_Element_Color_Input.AutomationProperties.Name" xml:space="preserve"><value>元素顏色</value></data>
+  <data name="Material_Element_Color_Input.Header" xml:space="preserve"><value>顏色</value></data>
+  <data name="Material_Element_Color_Input.PlaceholderText" xml:space="preserve"><value>#6750A4</value></data>
+  <data name="Material_Element_Font_Input.AutomationProperties.Name" xml:space="preserve"><value>元素字體</value></data>
+  <data name="Material_Element_Font_Input.Header" xml:space="preserve"><value>字體</value></data>
+  <data name="Material_Element_Font_Input.PlaceholderText" xml:space="preserve"><value>Segoe UI Variable</value></data>
+  <data name="Material_Element_Size_Input.AutomationProperties.Name" xml:space="preserve"><value>元素大小</value></data>
+  <data name="Material_Element_Size_Input.Header" xml:space="preserve"><value>大小</value></data>
+  <data name="Material_Element_Radius_Input.AutomationProperties.Name" xml:space="preserve"><value>元素圓角</value></data>
+  <data name="Material_Element_Radius_Input.Header" xml:space="preserve"><value>圓角</value></data>
+  <data name="Material_Element_Spacing_Input.AutomationProperties.Name" xml:space="preserve"><value>元素間距</value></data>
+  <data name="Material_Element_Spacing_Input.Header" xml:space="preserve"><value>間距</value></data>
+  <data name="Material_Element_Json_Input.AutomationProperties.Name" xml:space="preserve"><value>元素自訂 JSON</value></data>
+  <data name="Material_Element_Json_Input.Header" xml:space="preserve"><value>已儲存嘅自訂（JSON）</value></data>
+  <data name="Material_ExternalEditor_Path.AutomationProperties.Name" xml:space="preserve"><value>外部編輯器路徑</value></data>
+  <data name="Material_ExternalEditor_Path.Header" xml:space="preserve"><value>外部編輯器執行檔覆寫（選填）</value></data>
+  <data name="Material_ExternalEditor_Path.PlaceholderText" xml:space="preserve"><value>留空就會自動偵測</value></data>
+  <data name="Material_GitHubDesktop_Path.AutomationProperties.Name" xml:space="preserve"><value>GitHub Desktop 路徑</value></data>
+  <data name="Material_GitHubDesktop_Path.Header" xml:space="preserve"><value>GitHub Desktop 執行檔覆寫（選填）</value></data>
+  <data name="Material_GitHubDesktop_Path.PlaceholderText" xml:space="preserve"><value>留空就會自動偵測</value></data>
+  <data name="Material_History_LabelInput.AutomationProperties.Name" xml:space="preserve"><value>快照標籤</value></data>
+  <data name="Material_History_LabelInput.Header" xml:space="preserve"><value>版本標籤</value></data>
+  <data name="Material_History_Label.Content" xml:space="preserve"><value>設定所選標籤</value></data>
+  <data name="Material_History_Diff.Content" xml:space="preserve"><value>同較舊版本比較</value></data>
+  <data name="Material_History_Prune.Content" xml:space="preserve"><value>整理舊版本</value></data>
+  <data name="Material_History_Retention.AutomationProperties.Name" xml:space="preserve"><value>版本保留數量</value></data>
+  <data name="Material_History_Retention.Header" xml:space="preserve"><value>要保留嘅版本數量</value></data>
+  <data name="Material_History_List.AutomationProperties.Name" xml:space="preserve"><value>本機版本</value></data>
+  <data name="Material_History_DiffOutput.AutomationProperties.Name" xml:space="preserve"><value>版本差異</value></data>
+  <data name="Material_History_RestoreDialog.Title" xml:space="preserve"><value>還原呢個設定版本？</value></data>
+  <data name="Material_History_RestoreDialog.Content" xml:space="preserve"><value>目前設定檔會保留做可復原備份。</value></data>
+  <data name="Material_History_RestoreDialog.PrimaryButtonText" xml:space="preserve"><value>還原</value></data>
+  <data name="Material_History_RestoreDialog.CloseButtonText" xml:space="preserve"><value>取消</value></data>
+  <data name="Material_Notifications_History.AutomationProperties.Name" xml:space="preserve"><value>通知記錄</value></data>
+  <data name="Material_Notifications_Active.AutomationProperties.Name" xml:space="preserve"><value>目前通知</value></data>
+  <data name="Material_Notifications_Dismiss.AutomationProperties.Name" xml:space="preserve"><value>關閉通知</value></data>
+  <data name="Material_Tone_English_2" xml:space="preserve"><value> Done.</value></data>
+  <data name="Material_Tone_English_3" xml:space="preserve"><value> All set.</value></data>
+  <data name="Material_Tone_English_4" xml:space="preserve"><value> Nice!</value></data>
+  <data name="Material_Tone_English_5" xml:space="preserve"><value> Lovely stuff!</value></data>
+  <data name="Material_Tone_Cantonese_2" xml:space="preserve"><value> 搞掂。</value></data>
+  <data name="Material_Tone_Cantonese_3" xml:space="preserve"><value> 妥妥當當。</value></data>
+  <data name="Material_Tone_Cantonese_4" xml:space="preserve"><value> 靚仔！</value></data>
+  <data name="Material_Tone_Cantonese_5" xml:space="preserve"><value> 正到飛起！</value></data>
+  <data name="Material_Notice_AppearanceReset_English" xml:space="preserve"><value>Appearance reset to Material defaults</value></data>
+  <data name="Material_Notice_AppearanceReset_Cantonese" xml:space="preserve"><value>外觀已重設為 Material 預設值</value></data>
+  <data name="Material_Notice_OverridesTooLarge_English" xml:space="preserve"><value>Element overrides exceed the 16 KiB safety limit</value></data>
+  <data name="Material_Notice_OverridesTooLarge_Cantonese" xml:space="preserve"><value>元素自訂超過 16 KiB 安全上限</value></data>
+  <data name="Material_Notice_ElementSaved_English" xml:space="preserve"><value>Element appearance saved</value></data>
+  <data name="Material_Notice_ElementSaved_Cantonese" xml:space="preserve"><value>元素外觀已儲存</value></data>
+  <data name="Material_Notice_ElementCleared_English" xml:space="preserve"><value>Element overrides cleared</value></data>
+  <data name="Material_Notice_ElementCleared_Cantonese" xml:space="preserve"><value>元素自訂已清除</value></data>
+  <data name="Material_Notice_EditorSelected_English" xml:space="preserve"><value>External editor selected</value></data>
+  <data name="Material_Notice_EditorSelected_Cantonese" xml:space="preserve"><value>已選擇外部編輯器</value></data>
+  <data name="Material_Notice_PickerUnavailable_English" xml:space="preserve"><value>The executable picker is unavailable</value></data>
+  <data name="Material_Notice_PickerUnavailable_Cantonese" xml:space="preserve"><value>執行檔選擇器而家用唔到</value></data>
+  <data name="Material_Notice_SnapshotCreated_English" xml:space="preserve"><value>Settings snapshot created</value></data>
+  <data name="Material_Notice_SnapshotCreated_Cantonese" xml:space="preserve"><value>設定快照已建立</value></data>
+  <data name="Material_Notice_SettingsUnchanged_English" xml:space="preserve"><value>Settings are unchanged</value></data>
+  <data name="Material_Notice_SettingsUnchanged_Cantonese" xml:space="preserve"><value>設定未有變更</value></data>
+  <data name="Material_Notice_SelectVersionAndLabel_English" xml:space="preserve"><value>Select a version and enter a label</value></data>
+  <data name="Material_Notice_SelectVersionAndLabel_Cantonese" xml:space="preserve"><value>請選擇版本並輸入標籤</value></data>
+  <data name="Material_Notice_LabelSaved_English" xml:space="preserve"><value>Version label saved</value></data>
+  <data name="Material_Notice_LabelSaved_Cantonese" xml:space="preserve"><value>版本標籤已儲存</value></data>
+  <data name="Material_Notice_SelectComparableVersion_English" xml:space="preserve"><value>Select a version with an older revision below it</value></data>
+  <data name="Material_Notice_SelectComparableVersion_Cantonese" xml:space="preserve"><value>請選擇下方有較舊版本嘅項目</value></data>
+  <data name="Material_Notice_DiffReady_English" xml:space="preserve"><value>Version difference ready</value></data>
+  <data name="Material_Notice_DiffReady_Cantonese" xml:space="preserve"><value>版本差異準備好喇</value></data>
+  <data name="Material_Notice_SelectRestoreVersion_English" xml:space="preserve"><value>Select a verified version before restoring</value></data>
+  <data name="Material_Notice_SelectRestoreVersion_Cantonese" xml:space="preserve"><value>請先選擇已驗證版本</value></data>
+  <data name="Material_Notice_VersionRestored_English" xml:space="preserve"><value>Version restored</value></data>
+  <data name="Material_Notice_VersionRestored_Cantonese" xml:space="preserve"><value>版本已還原</value></data>
+  <data name="Material_Notice_Backup_English" xml:space="preserve"><value>Backup</value></data>
+  <data name="Material_Notice_Backup_Cantonese" xml:space="preserve"><value>備份</value></data>
+  <data name="Material_Notice_SelectExportVersion_English" xml:space="preserve"><value>Select a version to export</value></data>
+  <data name="Material_Notice_SelectExportVersion_Cantonese" xml:space="preserve"><value>請選擇要匯出嘅版本</value></data>
+  <data name="Material_Notice_Exported_English" xml:space="preserve"><value>Exported</value></data>
+  <data name="Material_Notice_Exported_Cantonese" xml:space="preserve"><value>已匯出</value></data>
+  <data name="Material_Notice_Pruned_English" xml:space="preserve"><value>Old revisions pruned</value></data>
+  <data name="Material_Notice_Pruned_Cantonese" xml:space="preserve"><value>已整理舊版本</value></data>
+  <data name="Material_Notice_TestReady_English" xml:space="preserve"><value>Material notification ready</value></data>
+  <data name="Material_Notice_TestReady_Cantonese" xml:space="preserve"><value>Material 通知準備好喇</value></data>
+  <data name="Material_Notice_NoSnapshots_English" xml:space="preserve"><value>No snapshots yet</value></data>
+  <data name="Material_Notice_NoSnapshots_Cantonese" xml:space="preserve"><value>暫時未有快照</value></data>
+  <data name="Material_Notice_HistoryRefreshed_English" xml:space="preserve"><value>Version list refreshed</value></data>
+  <data name="Material_Notice_HistoryRefreshed_Cantonese" xml:space="preserve"><value>版本清單已更新</value></data>
+  <data name="Material_Notice_HistoryError_English" xml:space="preserve"><value>Local history error</value></data>
+  <data name="Material_Notice_HistoryError_Cantonese" xml:space="preserve"><value>本機版本記錄錯誤</value></data>
+  <data name="Material_History_AutoSaveLabel" xml:space="preserve"><value>由設定介面儲存</value></data>
+  <data name="SettingsSearch_RegexBudgetExceeded" xml:space="preserve"><value>規則運算式搜尋已達 250 毫秒安全上限。請簡化模式後再試一次。</value></data>
+  <data name="Material_Notice_HistoryConfiguration_English" xml:space="preserve"><value>The local history configuration is invalid</value></data>
+  <data name="Material_Notice_HistoryConfiguration_Cantonese" xml:space="preserve"><value>本機版本記錄設定無效</value></data>
+  <data name="Material_Notice_HistorySafety_English" xml:space="preserve"><value>The history location failed its ownership safety check</value></data>
+  <data name="Material_Notice_HistorySafety_Cantonese" xml:space="preserve"><value>版本記錄位置未通過擁有權安全檢查</value></data>
+  <data name="Material_Notice_HistorySource_English" xml:space="preserve"><value>The settings file could not be found</value></data>
+  <data name="Material_Notice_HistorySource_Cantonese" xml:space="preserve"><value>搵唔到設定檔案</value></data>
+  <data name="Material_Notice_HistoryDestination_English" xml:space="preserve"><value>The selected destination is not valid</value></data>
+  <data name="Material_Notice_HistoryDestination_Cantonese" xml:space="preserve"><value>所選目的地無效</value></data>
+  <data name="Material_Notice_HistoryTooLarge_English" xml:space="preserve"><value>The settings snapshot exceeds the safety size limit</value></data>
+  <data name="Material_Notice_HistoryTooLarge_Cantonese" xml:space="preserve"><value>設定快照超出安全大小限制</value></data>
+  <data name="Material_Notice_HistoryLabel_English" xml:space="preserve"><value>The version label is invalid</value></data>
+  <data name="Material_Notice_HistoryLabel_Cantonese" xml:space="preserve"><value>版本標籤無效</value></data>
+  <data name="Material_Notice_HistoryRevision_English" xml:space="preserve"><value>The selected revision is invalid or no longer available</value></data>
+  <data name="Material_Notice_HistoryRevision_Cantonese" xml:space="preserve"><value>所選版本無效或已不存在</value></data>
+  <data name="Material_Notice_HistoryGitUnavailable_English" xml:space="preserve"><value>Git is not available</value></data>
+  <data name="Material_Notice_HistoryGitUnavailable_Cantonese" xml:space="preserve"><value>而家用唔到 Git</value></data>
+  <data name="Material_Notice_HistoryBusy_English" xml:space="preserve"><value>Local history is busy; try again</value></data>
+  <data name="Material_Notice_HistoryBusy_Cantonese" xml:space="preserve"><value>本機版本記錄忙緊，請再試</value></data>
+  <data name="Material_Notice_HistoryStorage_English" xml:space="preserve"><value>A local storage operation failed</value></data>
+  <data name="Material_Notice_HistoryStorage_Cantonese" xml:space="preserve"><value>本機儲存操作失敗</value></data>
+  <data name="Material_Notice_HistoryGitOperation_English" xml:space="preserve"><value>The bounded Git operation failed or stopped</value></data>
+  <data name="Material_Notice_HistoryGitOperation_Cantonese" xml:space="preserve"><value>受限 Git 操作失敗或已停止</value></data>
+  <data name="Material_Notice_HistoryGitExit_English" xml:space="preserve"><value>Git exit code</value></data>
+  <data name="Material_Notice_HistoryGitExit_Cantonese" xml:space="preserve"><value>Git 結束代碼</value></data>
+  <data name="Material_Notice_ElementInvalid_English" xml:space="preserve"><value>Enter finite size, radius, and spacing values within the displayed limits</value></data>
+  <data name="Material_Notice_ElementInvalid_Cantonese" xml:space="preserve"><value>請輸入顯示範圍內嘅有效大小、圓角同間距數值</value></data>
+  <data name="Material_History_AutoSnapshotFailed_English" xml:space="preserve"><value>The settings file was saved, but its automatic local version snapshot failed. Open Material integration for details.</value></data>
+  <data name="Material_History_AutoSnapshotFailed_Cantonese" xml:space="preserve"><value>設定檔已儲存，但自動本機版本快照失敗。請到 Material 整合頁面睇詳情。</value></data>
+  <data name="Material_History_AutoMaintenanceFailed_English" xml:space="preserve"><value>The settings snapshot was saved, but local history maintenance could not finish. Open Material integration for details.</value></data>
+  <data name="Material_History_AutoMaintenanceFailed_Cantonese" xml:space="preserve"><value>設定快照已儲存，但本機版本記錄維護未完成。請到 Material 整合頁面睇詳情。</value></data>
 </root>

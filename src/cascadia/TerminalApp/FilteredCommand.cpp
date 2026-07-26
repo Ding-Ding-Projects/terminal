@@ -30,11 +30,19 @@ namespace winrt::TerminalApp::implementation
             if (property == L"Name")
             {
                 _update();
+                if (_itemChangedCallback)
+                {
+                    _itemChangedCallback();
+                }
             }
             else if (property == L"Subtitle")
             {
                 _update();
                 PropertyChanged.raise(*this, winrt::Windows::UI::Xaml::Data::PropertyChangedEventArgs{ L"HasSubtitle" });
+                if (_itemChangedCallback)
+                {
+                    _itemChangedCallback();
+                }
             }
         });
     }
@@ -48,6 +56,108 @@ namespace winrt::TerminalApp::implementation
             _pattern = pattern;
             _update();
         }
+    }
+
+    void FilteredCommand::UpdateRegexFilter(std::vector<winrt::TerminalApp::HighlightedRun> nameHighlights,
+                                            std::vector<winrt::TerminalApp::HighlightedRun> subtitleHighlights,
+                                            const int32_t weight)
+    {
+        // Regex filtering is evaluated by the shared bounded ICU builder. Clear
+        // the fuzzy pattern so switching back to plain search always recomputes.
+        _pattern.reset();
+
+        if (nameHighlights.empty())
+        {
+            NameHighlights(nullptr);
+        }
+        else
+        {
+            NameHighlights(winrt::single_threaded_vector(std::move(nameHighlights)));
+        }
+
+        if (subtitleHighlights.empty())
+        {
+            SubtitleHighlights(nullptr);
+        }
+        else
+        {
+            SubtitleHighlights(winrt::single_threaded_vector(std::move(subtitleHighlights)));
+        }
+        Weight(weight);
+    }
+
+    void FilteredCommand::SetItemChangedCallback(std::function<void()> callback)
+    {
+        _itemChangedCallback = std::move(callback);
+    }
+
+    FilteredCommand::RegexFilterResult FilteredCommand::EvaluateRegexFilter(const winrt::Microsoft::Terminal::Control::RegexSearchBuilder& builder,
+                                                                            const winrt::TerminalApp::FilteredCommand& command,
+                                                                            const std::chrono::steady_clock::time_point deadline)
+    {
+        using ValidationStatus = winrt::Microsoft::Terminal::Control::RegexBuilderValidationStatus;
+
+        const auto impl = winrt::get_self<implementation::FilteredCommand>(command);
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            impl->UpdateRegexFilter({}, {}, 0);
+            return RegexFilterResult::BudgetExceeded;
+        }
+
+        const auto item = command.Item();
+        const auto nameEvaluation = builder.Evaluate(item.Name());
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            impl->UpdateRegexFilter({}, {}, 0);
+            return RegexFilterResult::BudgetExceeded;
+        }
+        if (nameEvaluation.Status() != ValidationStatus::Success)
+        {
+            impl->UpdateRegexFilter({}, {}, 0);
+            return nameEvaluation.Status() == ValidationStatus::RuntimeError ? RegexFilterResult::SafetyLimit : RegexFilterResult::Invalid;
+        }
+
+        std::vector<winrt::TerminalApp::HighlightedRun> nameHighlights;
+        bool matched = false;
+        int32_t weight = 0;
+        for (const auto& range : nameEvaluation.MatchRanges())
+        {
+            matched = true;
+            if (range.Length != 0)
+            {
+                nameHighlights.push_back({ range.Start, static_cast<uint64_t>(range.Start) + range.Length - 1 });
+            }
+            weight = std::max(weight, 1'000'000 - gsl::narrow<int32_t>(std::min<uint32_t>(range.Start, 999'999)));
+        }
+
+        std::vector<winrt::TerminalApp::HighlightedRun> subtitleHighlights;
+        if (!item.Subtitle().empty())
+        {
+            const auto subtitleEvaluation = builder.Evaluate(item.Subtitle());
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+                impl->UpdateRegexFilter({}, {}, 0);
+                return RegexFilterResult::BudgetExceeded;
+            }
+            if (subtitleEvaluation.Status() != ValidationStatus::Success)
+            {
+                impl->UpdateRegexFilter({}, {}, 0);
+                return subtitleEvaluation.Status() == ValidationStatus::RuntimeError ? RegexFilterResult::SafetyLimit : RegexFilterResult::Invalid;
+            }
+
+            for (const auto& range : subtitleEvaluation.MatchRanges())
+            {
+                matched = true;
+                if (range.Length != 0)
+                {
+                    subtitleHighlights.push_back({ range.Start, static_cast<uint64_t>(range.Start) + range.Length - 1 });
+                }
+                weight = std::max(weight, 1'000'000 - gsl::narrow<int32_t>(std::min<uint32_t>(range.Start, 999'999)));
+            }
+        }
+
+        impl->UpdateRegexFilter(std::move(nameHighlights), std::move(subtitleHighlights), weight);
+        return matched ? RegexFilterResult::Match : RegexFilterResult::NoMatch;
     }
 
     bool FilteredCommand::HasSubtitle()

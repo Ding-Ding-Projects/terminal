@@ -25,6 +25,12 @@ namespace TerminalAppLocalTests
         winrt::hstring KeyChordText() { return {}; }
         winrt::hstring Icon() { return {}; }
 
+        void SetName(const std::wstring_view value)
+        {
+            _value = winrt::hstring{ value };
+            BaseRaisePropertyChanged(L"Name");
+        }
+
     private:
         winrt::hstring _value;
     };
@@ -37,6 +43,7 @@ namespace TerminalAppLocalTests
         END_TEST_CLASS()
 
         TEST_METHOD(VerifyHighlighting);
+        TEST_METHOD(VerifyRegexHighlightingAndRefilterCallback);
         TEST_METHOD(VerifyWeight);
         TEST_METHOD(VerifyCompare);
         TEST_METHOD(VerifyCompareIgnoreCase);
@@ -118,6 +125,59 @@ namespace TerminalAppLocalTests
 
                 VERIFY_IS_NULL(segments); // No matches = no segments
             }
+        });
+
+        VERIFY_SUCCEEDED(result);
+    }
+
+    void FilteredCommandTests::VerifyRegexHighlightingAndRefilterCallback()
+    {
+        auto result = RunOnUIThread([]() {
+            const auto paletteItem = winrt::make_self<StringPaletteItem>(L"AAAAAABBBBBBCCC");
+            const auto filteredCommand = winrt::make_self<winrt::TerminalApp::implementation::FilteredCommand>(paletteItem.as<winrt::TerminalApp::IPaletteItem>());
+            winrt::Microsoft::Terminal::Control::RegexSearchBuilder builder;
+
+            builder.Pattern(L"BB");
+            const auto matchResult = winrt::TerminalApp::implementation::FilteredCommand::EvaluateRegexFilter(
+                builder,
+                *filteredCommand,
+                std::chrono::steady_clock::now() + std::chrono::seconds{ 5 });
+            VERIFY_IS_TRUE(matchResult == winrt::TerminalApp::implementation::FilteredCommand::RegexFilterResult::Match);
+
+            const auto segments = filteredCommand->NameHighlights();
+            VERIFY_ARE_EQUAL(segments.Size(), 3u);
+            _verifySegment(segments, 0, 6, 7);
+            _verifySegment(segments, 1, 8, 9);
+            _verifySegment(segments, 2, 10, 11);
+
+            builder.Pattern(L"CCC");
+            const auto terminalMatch = winrt::TerminalApp::implementation::FilteredCommand::EvaluateRegexFilter(
+                builder,
+                *filteredCommand,
+                std::chrono::steady_clock::now() + std::chrono::seconds{ 5 });
+            VERIFY_IS_TRUE(terminalMatch == winrt::TerminalApp::implementation::FilteredCommand::RegexFilterResult::Match);
+            _verifySegment(filteredCommand->NameHighlights(), 0, 12, 14);
+
+            builder.Pattern(L"(?=B)");
+            const auto zeroWidthMatch = winrt::TerminalApp::implementation::FilteredCommand::EvaluateRegexFilter(
+                builder,
+                *filteredCommand,
+                std::chrono::steady_clock::now() + std::chrono::seconds{ 5 });
+            VERIFY_IS_TRUE(zeroWidthMatch == winrt::TerminalApp::implementation::FilteredCommand::RegexFilterResult::Match);
+            VERIFY_IS_NULL(filteredCommand->NameHighlights());
+
+            uint32_t callbackCount = 0;
+            auto callbackResult = winrt::TerminalApp::implementation::FilteredCommand::RegexFilterResult::Match;
+            filteredCommand->SetItemChangedCallback([&]() {
+                ++callbackCount;
+                callbackResult = winrt::TerminalApp::implementation::FilteredCommand::EvaluateRegexFilter(
+                    builder,
+                    *filteredCommand,
+                    std::chrono::steady_clock::now() + std::chrono::seconds{ 5 });
+            });
+            paletteItem->SetName(L"renamed");
+            VERIFY_ARE_EQUAL(callbackCount, 1u);
+            VERIFY_IS_TRUE(callbackResult == winrt::TerminalApp::implementation::FilteredCommand::RegexFilterResult::NoMatch);
         });
 
         VERIFY_SUCCEEDED(result);

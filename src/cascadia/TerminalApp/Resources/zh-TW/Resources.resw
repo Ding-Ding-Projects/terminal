@@ -985,6 +985,54 @@
   <data name="ActionSaveFailedToast.Title" xml:space="preserve">
     <value>動作儲存失敗</value>
   </data>
+  <data name="GitHubDesktopFailureToast.Title" xml:space="preserve">
+    <value>GitHub Desktop 開唔到喎</value>
+  </data>
+  <data name="GitHubDesktopInvalidWorkingDirectory" xml:space="preserve">
+    <value>而家個終端機冇有效嘅工作資料夾，暫時冇地方可以打開。</value>
+  </data>
+  <data name="GitHubDesktopNotFound" xml:space="preserve">
+    <value>部機搵唔到 GitHub Desktop。請先安裝、設定執行檔路徑，或者啟用「github」命令，再試一次。</value>
+  </data>
+  <data name="GitHubDesktopLaunchFailed" xml:space="preserve">
+    <value>GitHub Desktop 今次開唔到。請檢查安裝，再試一次。</value>
+  </data>
+  <data name="ExternalEditorFailureToast.Title" xml:space="preserve">
+    <value>外部編輯器開唔到喎</value>
+  </data>
+  <data name="ExternalEditorNotFound" xml:space="preserve">
+    <value>搵唔到外部編輯器。請設定有效嘅執行檔，或者先安裝支援嘅編輯器，再試一次。</value>
+  </data>
+  <data name="ExternalEditorTargetUnavailable" xml:space="preserve">
+    <value>設定檔同設定資料夾都搵唔到，暫時冇嘢可以交俾編輯器打開。</value>
+  </data>
+  <data name="ExternalEditorLaunchFailed" xml:space="preserve">
+    <value>外部編輯器今次開唔到。請檢查路徑，再試一次。</value>
+  </data>
+  <data name="GitHubDesktopFailureTitle_English" xml:space="preserve"><value>Could not open GitHub Desktop</value></data>
+  <data name="GitHubDesktopFailureTitle_Cantonese" xml:space="preserve"><value>GitHub Desktop 開唔到喎</value></data>
+  <data name="GitHubDesktopInvalidWorkingDirectory_English" xml:space="preserve"><value>The active terminal does not have a valid working folder to open.</value></data>
+  <data name="GitHubDesktopInvalidWorkingDirectory_Cantonese" xml:space="preserve"><value>而家個終端機冇有效嘅工作資料夾，暫時冇地方可以打開。</value></data>
+  <data name="GitHubDesktopNotFound_English" xml:space="preserve"><value>GitHub Desktop was not found. Install it, configure an executable override, or enable its “github” command, then try again.</value></data>
+  <data name="GitHubDesktopNotFound_Cantonese" xml:space="preserve"><value>部機搵唔到 GitHub Desktop。請先安裝、設定執行檔路徑，或者啟用「github」命令，再試一次。</value></data>
+  <data name="GitHubDesktopLaunchFailed_English" xml:space="preserve"><value>GitHub Desktop could not be started. Check the installation and try again.</value></data>
+  <data name="GitHubDesktopLaunchFailed_Cantonese" xml:space="preserve"><value>GitHub Desktop 今次開唔到。請檢查安裝，再試一次。</value></data>
+  <data name="GitHubDesktopSuccessTitle_English" xml:space="preserve"><value>Opening in GitHub Desktop</value></data>
+  <data name="GitHubDesktopSuccessTitle_Cantonese" xml:space="preserve"><value>用 GitHub Desktop 開緊啦</value></data>
+  <data name="GitHubDesktopOpened_English" xml:space="preserve"><value>GitHub Desktop is opening the active repository.</value></data>
+  <data name="GitHubDesktopOpened_Cantonese" xml:space="preserve"><value>GitHub Desktop 而家幫你開緊呢個 repository。</value></data>
+  <data name="ExternalEditorFailureTitle_English" xml:space="preserve"><value>Could not open external editor</value></data>
+  <data name="ExternalEditorFailureTitle_Cantonese" xml:space="preserve"><value>外部編輯器開唔到喎</value></data>
+  <data name="ExternalEditorNotFound_English" xml:space="preserve"><value>No external editor was found. Configure a valid executable or install a supported editor, then try again.</value></data>
+  <data name="ExternalEditorNotFound_Cantonese" xml:space="preserve"><value>搵唔到外部編輯器。請設定有效嘅執行檔，或者先安裝支援嘅編輯器，再試一次。</value></data>
+  <data name="ExternalEditorTargetUnavailable_English" xml:space="preserve"><value>The settings file and settings folder could not be found.</value></data>
+  <data name="ExternalEditorTargetUnavailable_Cantonese" xml:space="preserve"><value>設定檔同設定資料夾都搵唔到，暫時冇嘢可以交俾編輯器打開。</value></data>
+  <data name="ExternalEditorLaunchFailed_English" xml:space="preserve"><value>The external editor could not be started. Check its path and try again.</value></data>
+  <data name="ExternalEditorLaunchFailed_Cantonese" xml:space="preserve"><value>外部編輯器今次開唔到。請檢查路徑，再試一次。</value></data>
+  <data name="ExternalEditorSuccessTitle_English" xml:space="preserve"><value>Opening in external editor</value></data>
+  <data name="ExternalEditorSuccessTitle_Cantonese" xml:space="preserve"><value>用外部編輯器開緊啦</value></data>
+  <data name="ExternalEditorOpened_English" xml:space="preserve"><value>The settings target is opening in your external editor.</value></data>
+  <data name="ExternalEditorOpened_Cantonese" xml:space="preserve"><value>而家用你個外部編輯器開緊設定項目。</value></data>
   <data name="CloseSnippetsPaneButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>關閉窗格</value>
   </data>
@@ -1000,4 +1048,6 @@
   <data name="InvalidRegex" xml:space="preserve">
     <value>發現無效的規則運算式。</value>
   </data>
+  <data name="RegexFilter_Invalid" xml:space="preserve"><value>ICU 規則運算式無效。請開啟建立器查看詳細資料。</value></data>
+  <data name="RegexFilter_BudgetExceeded" xml:space="preserve"><value>規則運算式篩選已在 250 毫秒安全預算停止。請縮小模式或命令清單。</value></data>
 </root>

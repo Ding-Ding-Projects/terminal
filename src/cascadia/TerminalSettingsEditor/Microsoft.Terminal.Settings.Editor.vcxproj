@@ -40,6 +40,11 @@
   <Import Project="..\..\..\common.openconsole.props" Condition="'$(OpenConsoleDir)'==''" />
   <Import Project="$(OpenConsoleDir)src\common.nugetversions.props" />
   <Import Project="$(OpenConsoleDir)src\cppwinrt.build.pre.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>TERMINAL_SETTINGS_EDITOR_HISTORY_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <!-- ========================= Headers ======================== -->
   <ItemGroup>
     <ClInclude Include="Actions.h">
@@ -93,8 +98,10 @@
       <DependentUpon>NewTabMenu.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="..\TerminalControl\RegexBuilderEngine.h" />
     <ClInclude Include="SearchIndex.h" />
     <ClInclude Include="NavConstants.h" />
+    <ClInclude Include="LocalVersionHistoryService.h" />
     <ClInclude Include="MainPage.h">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </ClInclude>
@@ -169,6 +176,13 @@
     </ClInclude>
     <ClInclude Include="Rendering.h">
       <DependentUpon>Rendering.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MaterialIntegration.h">
+      <DependentUpon>MaterialIntegration.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MaterialIntegrationViewModel.h">
+      <DependentUpon>MaterialIntegrationViewModel.idl</DependentUpon>
+      <SubType>Code</SubType>
     </ClInclude>
     <ClInclude Include="SettingContainer.h">
       <DependentUpon>SettingContainer.idl</DependentUpon>
@@ -249,6 +263,12 @@
     <Page Include="Rendering.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="MaterialIntegration.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="MaterialDesign3.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="SettingContainerStyle.xaml">
       <Type>DefaultStyle</Type>
     </Page>
@@ -306,7 +326,9 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="..\TerminalControl\RegexBuilderEngine.cpp" />
     <ClCompile Include="SearchIndex.cpp" />
+    <ClCompile Include="LocalVersionHistoryService.cpp" />
     <ClCompile Include="MainPage.cpp">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </ClCompile>
@@ -382,6 +404,13 @@
     <ClCompile Include="Rendering.cpp">
       <DependentUpon>Rendering.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="MaterialIntegration.cpp">
+      <DependentUpon>MaterialIntegration.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MaterialIntegrationViewModel.cpp">
+      <DependentUpon>MaterialIntegrationViewModel.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
     <ClCompile Include="SettingContainer.cpp">
       <DependentUpon>SettingContainer.idl</DependentUpon>
     </ClCompile>
@@ -445,6 +474,13 @@
     </Midl>
     <Midl Include="Rendering.idl">
       <DependentUpon>Rendering.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="MaterialIntegration.idl">
+      <DependentUpon>MaterialIntegration.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="MaterialIntegrationViewModel.idl">
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="SearchIndex.idl" />

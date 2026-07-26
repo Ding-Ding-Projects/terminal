@@ -7,8 +7,11 @@
 
 #include <LibraryResources.h>
 #include "SegoeFluentIconList.h"
+#include "../TerminalControl/RegexBuilderEngine.h"
 #include "../../types/inc/utils.hpp"
 #include "../WinRTUtils/inc/Utils.h"
+
+#include <chrono>
 
 using namespace winrt;
 using namespace winrt::Windows::UI;
@@ -29,6 +32,7 @@ namespace winrt
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
     static constexpr std::wstring_view HideIconValue{ L"none" };
+    static constexpr auto IconRegexFilterBudget{ std::chrono::milliseconds{ 250 } };
 
     Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> IconPicker::_BuiltInIcons{ nullptr };
     Windows::Foundation::Collections::IObservableVector<Editor::EnumEntry> IconPicker::_IconTypes{ nullptr };
@@ -69,6 +73,28 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     {
         _InitializeProperties();
         InitializeComponent();
+
+        // Keep regex work local and bounded. The sample is only an in-memory
+        // preview of the same icon names already presented by this picker.
+        std::wstring iconNamesSample;
+        for (const auto& icon : BuiltInIcons())
+        {
+            const auto nameValue = icon.EnumName();
+            const std::wstring_view name{ nameValue };
+            const auto separatorLength = iconNamesSample.empty() ? 0 : 1;
+            if (iconNamesSample.size() + separatorLength + name.size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxSampleCodeUnits)
+            {
+                break;
+            }
+            if (separatorLength != 0)
+            {
+                iconNamesSample.push_back(L'\n');
+            }
+            iconNamesSample.append(name);
+        }
+        BuiltInIconRegexBuilder().RegexEnabled(false);
+        BuiltInIconRegexBuilder().ShowModeToggle(true);
+        BuiltInIconRegexBuilder().SampleText(iconNamesSample);
 
         _DeduceCurrentIconType();
         PropertyChanged([this](auto&&, const PropertyChangedEventArgs& args) {
@@ -127,8 +153,20 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     void IconPicker::BuiltInIconPicker_GotFocus(const IInspectable& sender, const RoutedEventArgs& /*e*/)
     {
-        _updateIconFilter({});
-        sender.as<AutoSuggestBox>().IsSuggestionListOpen(true);
+        const auto box = sender.as<AutoSuggestBox>();
+        const auto builder = BuiltInIconRegexBuilder();
+        if (builder.RegexEnabled() && !builder.Pattern().empty())
+        {
+            box.Text(builder.Pattern());
+            _updateIconFilter(builder.Pattern(), true);
+        }
+        else
+        {
+            builder.RegexEnabled(false);
+            builder.Pattern(L"");
+            _updateIconFilter({}, true);
+        }
+        box.IsSuggestionListOpen(true);
     }
 
     void IconPicker::BuiltInIconPicker_QuerySubmitted(const AutoSuggestBox& /*sender*/, const AutoSuggestBoxQuerySubmittedEventArgs& e)
@@ -139,6 +177,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             return;
         }
         CurrentBuiltInIcon(iconEntry);
+        BuiltInIconRegexBuilder().RegexEnabled(false);
+        BuiltInIconRegexBuilder().Pattern(L"");
+        _updateIconFilter({}, true);
     }
 
     void IconPicker::BuiltInIconPicker_TextChanged(const AutoSuggestBox& sender, const AutoSuggestBoxTextChangedEventArgs& e)
@@ -147,14 +188,44 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         {
             return;
         }
-        std::wstring_view filter{ sender.Text() };
-        filter = til::trim(filter, L' ');
+        const auto builder = BuiltInIconRegexBuilder();
+        const auto query = sender.Text();
+        builder.Pattern(query);
+        if (query.empty())
+        {
+            builder.RegexEnabled(false);
+        }
+
+        std::wstring_view filter{ query };
+        if (!builder.RegexEnabled())
+        {
+            filter = til::trim(filter, L' ');
+        }
         _updateIconFilter(filter);
     }
 
-    void IconPicker::_updateIconFilter(std::wstring_view filter)
+    void IconPicker::BuiltInIconRegexBuilder_SearchChanged(const IInspectable&, const IInspectable&)
     {
-        if (_iconFilter != filter)
+        const auto builder = BuiltInIconRegexBuilder();
+        const auto query = builder.Pattern();
+        if (query.empty())
+        {
+            builder.RegexEnabled(false);
+        }
+        BuiltInIconBox().Text(query);
+
+        std::wstring_view filter{ query };
+        if (!builder.RegexEnabled())
+        {
+            filter = til::trim(filter, L' ');
+        }
+        _updateIconFilter(filter, true);
+        BuiltInIconBox().IsSuggestionListOpen(true);
+    }
+
+    void IconPicker::_updateIconFilter(const std::wstring_view filter, const bool force)
+    {
+        if (force || _iconFilter != filter)
         {
             _filteredBuiltInIcons = nullptr;
             _iconFilter = filter;
@@ -175,22 +246,122 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void IconPicker::_updateFilteredIconList()
     {
         _filteredBuiltInIcons = BuiltInIcons();
+        _setIconFilterStatus({});
+        const auto builder = BuiltInIconRegexBuilder();
         if (_iconFilter.empty())
         {
+            builder.RegexEnabled(false);
             return;
         }
 
-        // Find matching icons and populate the filtered list
+        const auto useRegex = builder && builder.RegexEnabled();
+
+        // Find matching icons and populate the filtered list. Regex matching
+        // uses the exact shared ICU builder contract, plus a wall-clock budget
+        // for the complete candidate list so per-item safety limits cannot
+        // multiply into an unbounded UI stall.
         std::vector<Editor::EnumEntry> filtered;
         filtered.reserve(_filteredBuiltInIcons.Size());
+        bool invalidRegex{ false };
+        bool budgetExpired{ false };
+        const auto deadline = std::chrono::steady_clock::now() + IconRegexFilterBudget;
+
+        if (useRegex)
+        {
+            const auto validation = builder.Evaluate(L"");
+            if (std::chrono::steady_clock::now() >= deadline ||
+                validation.Status() == ::winrt::Microsoft::Terminal::Control::RegexBuilderValidationStatus::RuntimeError)
+            {
+                budgetExpired = true;
+            }
+            else
+            {
+                invalidRegex = validation.Status() != ::winrt::Microsoft::Terminal::Control::RegexBuilderValidationStatus::Success;
+            }
+        }
+
         for (const auto& icon : _filteredBuiltInIcons)
         {
-            if (til::contains_linguistic_insensitive(icon.EnumName(), _iconFilter))
+            if (invalidRegex || budgetExpired)
+            {
+                break;
+            }
+
+            bool matches{};
+            if (useRegex)
+            {
+                if (std::chrono::steady_clock::now() >= deadline)
+                {
+                    budgetExpired = true;
+                    break;
+                }
+                const auto evaluation = builder.Evaluate(icon.EnumName());
+                if (std::chrono::steady_clock::now() >= deadline ||
+                    evaluation.Status() == ::winrt::Microsoft::Terminal::Control::RegexBuilderValidationStatus::RuntimeError)
+                {
+                    budgetExpired = true;
+                    break;
+                }
+                if (evaluation.Status() != ::winrt::Microsoft::Terminal::Control::RegexBuilderValidationStatus::Success)
+                {
+                    invalidRegex = true;
+                    break;
+                }
+                matches = evaluation.MatchRanges().Size() != 0;
+            }
+            else
+            {
+                matches = til::contains_linguistic_insensitive(icon.EnumName(), _iconFilter);
+            }
+
+            if (matches)
             {
                 filtered.emplace_back(icon);
             }
         }
+
+        // Never present a partial candidate set as if it were complete.
+        if (invalidRegex || budgetExpired)
+        {
+            filtered.clear();
+        }
         _filteredBuiltInIcons = winrt::single_threaded_observable_vector(std::move(filtered));
+
+        if (budgetExpired)
+        {
+            _setIconFilterStatus(RS_(L"IconPicker_BuiltInIconBudgetExceeded"));
+        }
+        else if (invalidRegex)
+        {
+            _setIconFilterStatus(RS_(L"IconPicker_BuiltInIconInvalidRegex"));
+        }
+        else if (_filteredBuiltInIcons.Size() == 0)
+        {
+            _setIconFilterStatus(RS_(L"IconPicker_BuiltInIconNoMatches"));
+        }
+    }
+
+    void IconPicker::_setIconFilterStatus(const hstring& message)
+    {
+        if (const auto status = BuiltInIconFilterStatus())
+        {
+            const auto changed = status.Text() != message;
+            status.Text(message);
+            status.Visibility(message.empty() ? Visibility::Collapsed : Visibility::Visible);
+            if (changed && !message.empty())
+            {
+                using namespace winrt::Windows::UI::Xaml::Automation::Peers;
+                auto peer = FrameworkElementAutomationPeer::FromElement(status);
+                if (!peer)
+                {
+                    peer = FrameworkElementAutomationPeer::CreatePeerForElement(status);
+                }
+                if (peer)
+                {
+                    peer.RaiseAutomationEvent(AutomationEvents::LiveRegionChanged);
+                }
+            }
+        }
     }
 
     void IconPicker::CurrentIconType(const Windows::Foundation::IInspectable& value)

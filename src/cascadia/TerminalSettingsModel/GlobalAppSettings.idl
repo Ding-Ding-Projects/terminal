@@ -57,6 +57,20 @@ namespace Microsoft.Terminal.Settings.Model
         Always = 2,
     };
 
+    enum InterfaceLanguageMode
+    {
+        English = 0,
+        Cantonese = 1,
+        Bilingual = 2,
+    };
+
+    enum InterfaceDensity
+    {
+        Compact = 0,
+        Comfortable = 1,
+        Spacious = 2,
+    };
+
     [default_interface] runtimeclass GlobalAppSettings {
         Guid DefaultProfile;
 
@@ -70,6 +84,21 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, ShowTitleInTitlebar);
         INHERITABLE_SETTING(ConfirmOnClose, ConfirmOnClose);
         INHERITABLE_SETTING(String, Language);
+        INHERITABLE_SETTING(InterfaceLanguageMode, InterfaceLanguageMode);
+        INHERITABLE_SETTING(Int32, EnglishFunnyLevel);
+        INHERITABLE_SETTING(Int32, CantoneseFunnyLevel);
+        INHERITABLE_SETTING(InterfaceDensity, InterfaceDensity);
+        INHERITABLE_SETTING(String, InterfaceAccentColor);
+        INHERITABLE_SETTING(String, InterfaceFontFace);
+        INHERITABLE_SETTING(Double, InterfaceFontSizeScale);
+        INHERITABLE_SETTING(Int32, InterfaceFontWeight);
+        INHERITABLE_SETTING(Double, InterfaceCornerRadius);
+        INHERITABLE_SETTING(Double, InterfaceSpacingScale);
+        INHERITABLE_SETTING(String, InterfaceElementOverrides);
+        INHERITABLE_SETTING(String, ExternalEditorPath);
+        INHERITABLE_SETTING(String, GitHubDesktopPath);
+        INHERITABLE_SETTING(Int32, VersionHistoryRetention);
+        INHERITABLE_SETTING(Int32, NotificationHistoryLimit);
         INHERITABLE_SETTING(Microsoft.UI.Xaml.Controls.TabViewWidthMode, TabWidthMode);
         INHERITABLE_SETTING(Boolean, UseAcrylicInTabRow);
         INHERITABLE_SETTING(Boolean, ShowTabsInTitlebar);

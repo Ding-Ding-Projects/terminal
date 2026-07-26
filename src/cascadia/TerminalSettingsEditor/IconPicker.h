@@ -25,6 +25,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void BuiltInIconPicker_GotFocus(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& e);
         void BuiltInIconPicker_TextChanged(const winrt::Windows::UI::Xaml::Controls::AutoSuggestBox& sender, const Windows::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs& e);
         void BuiltInIconPicker_QuerySubmitted(const winrt::Windows::UI::Xaml::Controls::AutoSuggestBox& sender, const Windows::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs& e);
+        void BuiltInIconRegexBuilder_SearchChanged(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& e);
 
         Windows::Foundation::IInspectable CurrentIconType() const noexcept { return _currentIconType; }
         void CurrentIconType(const Windows::Foundation::IInspectable& value);
@@ -57,8 +58,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         void _DeduceCurrentIconType();
         void _DeduceCurrentBuiltInIcon();
-        void _updateIconFilter(std::wstring_view filter);
+        void _updateIconFilter(std::wstring_view filter, bool force = false);
         void _updateFilteredIconList();
+        void _setIconFilterStatus(const hstring& message);
     };
 }
 

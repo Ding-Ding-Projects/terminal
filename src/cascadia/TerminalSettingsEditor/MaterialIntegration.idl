@@ -1,0 +1,19 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "MaterialIntegrationViewModel.idl";
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    [default_interface] runtimeclass MaterialIntegration : Windows.UI.Xaml.Controls.Page
+    {
+        MaterialIntegration();
+        MaterialIntegrationViewModel ViewModel { get; };
+        Windows.Foundation.Collections.IObservableVector<String> NotificationHistory { get; };
+        Windows.Foundation.Collections.IObservableVector<String> ActiveNotifications { get; };
+        Windows.Foundation.Collections.IObservableVector<String> VersionHistory { get; };
+
+        event Windows.Foundation.TypedEventHandler<Object, String> OpenGitHubDesktopRequested;
+        event Windows.Foundation.TypedEventHandler<Object, String> OpenExternalEditorRequested;
+    }
+}

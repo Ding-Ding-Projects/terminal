@@ -1,0 +1,316 @@
+<!--
+    Copyright (c) Microsoft Corporation. All rights reserved. Licensed under
+    the MIT License. See LICENSE in the project root for license information.
+-->
+<Page x:Class="Microsoft.Terminal.Settings.Editor.MaterialIntegration"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:local="using:Microsoft.Terminal.Settings.Editor"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+      SizeChanged="Page_SizeChanged"
+      mc:Ignorable="d">
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="CommonResources.xaml" />
+                <ResourceDictionary Source="MaterialDesign3.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="EnumComboBoxTemplate" x:DataType="local:EnumEntry">
+                <TextBlock Text="{x:Bind EnumName, Mode=OneWay}" />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid MaxWidth="1000" HorizontalAlignment="Stretch">
+        <StackPanel x:Name="ContentStack" Spacing="0">
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_Language_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_Language_Description" Style="{StaticResource MaterialBodyStyle}" />
+
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Uid="Material_Language_Mode" Style="{StaticResource MaterialBodyStyle}" />
+                        <ComboBox x:Uid="Material_Language_Mode_Input"
+                                  ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                  ItemsSource="{x:Bind ViewModel.InterfaceLanguageModeList, Mode=OneWay}"
+                                  SelectedItem="{x:Bind ViewModel.CurrentInterfaceLanguageMode, Mode=TwoWay}"
+                                  SelectionChanged="LanguageModeChanged"
+                                  Style="{StaticResource MaterialComboBoxStyle}" />
+
+                        <TextBlock x:Uid="Material_Funny_English" Style="{StaticResource MaterialBodyStyle}" />
+                        <Slider x:Uid="Material_Funny_English_Input"
+                                Maximum="5" Minimum="1" StepFrequency="1"
+                                Value="{x:Bind ViewModel.EnglishFunnyLevel, Mode=TwoWay}"
+                                Style="{StaticResource MaterialSliderStyle}" />
+
+                        <TextBlock x:Uid="Material_Funny_Cantonese" Style="{StaticResource MaterialBodyStyle}" />
+                        <Slider x:Uid="Material_Funny_Cantonese_Input"
+                                Maximum="5" Minimum="1" StepFrequency="1"
+                                Value="{x:Bind ViewModel.CantoneseFunnyLevel, Mode=TwoWay}"
+                                Style="{StaticResource MaterialSliderStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_Appearance_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_Appearance_Description" Style="{StaticResource MaterialBodyStyle}" />
+
+                    <Border x:Name="PreviewCard"
+                            Padding="24,20"
+                            Background="{ThemeResource MaterialPrimaryContainerBrush}"
+                            CornerRadius="{StaticResource MaterialShapeLarge}">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="PreviewPrimary"
+                                       AutomationProperties.HeadingLevel="Level2"
+                                       Foreground="{ThemeResource MaterialOnPrimaryContainerBrush}"
+                                       Text="{x:Bind ViewModel.PreviewPrimaryText, Mode=OneWay}"
+                                       TextWrapping="WrapWholeWords" />
+                            <TextBlock x:Name="PreviewSecondary"
+                                       Foreground="{ThemeResource MaterialOnPrimaryContainerBrush}"
+                                       Opacity="0.82"
+                                       Text="{x:Bind ViewModel.PreviewSecondaryText, Mode=OneWay}"
+                                       TextWrapping="WrapWholeWords"
+                                       Visibility="{x:Bind ViewModel.PreviewSecondaryVisibility, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Uid="Material_Appearance_Density" Style="{StaticResource MaterialBodyStyle}" />
+                        <ComboBox x:Uid="Material_Appearance_Density_Input"
+                                  ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                                  ItemsSource="{x:Bind ViewModel.InterfaceDensityList, Mode=OneWay}"
+                                  SelectedItem="{x:Bind ViewModel.CurrentInterfaceDensity, Mode=TwoWay}"
+                                  SelectionChanged="AppearanceSelectionChanged"
+                                  Style="{StaticResource MaterialComboBoxStyle}" />
+
+                        <TextBlock x:Uid="Material_Appearance_Accent" Style="{StaticResource MaterialBodyStyle}" />
+                        <StackPanel Spacing="4">
+                            <TextBox x:Name="AccentColorBox"
+                                     x:Uid="Material_Appearance_Accent_Input"
+                                     MaxLength="9"
+                                     Text="{x:Bind ViewModel.InterfaceAccentColor, Mode=OneWay}"
+                                     TextChanged="AppearanceTextChanged"
+                                     Style="{StaticResource MaterialTextBoxStyle}" />
+                            <TextBlock x:Name="AccentColorValidation"
+                                       x:Uid="Material_Appearance_InvalidAccent"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       Foreground="{ThemeResource MaterialErrorBrush}"
+                                       TextWrapping="WrapWholeWords"
+                                       Visibility="Collapsed" />
+                        </StackPanel>
+
+                        <TextBlock x:Uid="Material_Appearance_Font" Style="{StaticResource MaterialBodyStyle}" />
+                        <ComboBox x:Uid="Material_Appearance_Font_Input"
+                                  IsEditable="True"
+                                  ItemsSource="{x:Bind ViewModel.InterfaceFontList, Mode=OneWay}"
+                                  Text="{x:Bind ViewModel.InterfaceFontFace, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  SelectionChanged="AppearanceSelectionChanged"
+                                  Style="{StaticResource MaterialComboBoxStyle}" />
+
+                        <TextBlock x:Uid="Material_Appearance_FontScale" Style="{StaticResource MaterialBodyStyle}" />
+                        <Slider x:Uid="Material_Appearance_FontScale_Input"
+                                Maximum="1.5" Minimum="0.8" StepFrequency="0.05"
+                                Value="{x:Bind ViewModel.InterfaceFontSizeScale, Mode=TwoWay}"
+                                ValueChanged="AppearanceSliderChanged"
+                                Style="{StaticResource MaterialSliderStyle}" />
+
+                        <TextBlock x:Uid="Material_Appearance_FontWeight" Style="{StaticResource MaterialBodyStyle}" />
+                        <Slider x:Uid="Material_Appearance_FontWeight_Input"
+                                Maximum="900" Minimum="100" StepFrequency="100"
+                                Value="{x:Bind ViewModel.InterfaceFontWeight, Mode=TwoWay}"
+                                ValueChanged="AppearanceSliderChanged"
+                                Style="{StaticResource MaterialSliderStyle}" />
+
+                        <StackPanel Spacing="12">
+                            <Button x:Uid="Material_Appearance_Reset" Click="ResetAppearance_Click" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_ElementEditor_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_ElementEditor_Description" Style="{StaticResource MaterialBodyStyle}" />
+
+                    <StackPanel Spacing="12">
+                        <ComboBox x:Name="ElementTargetSelector"
+                                  x:Uid="Material_Element_Target_Input"
+                                  SelectedIndex="0"
+                                  SelectionChanged="AppearanceSelectionChanged"
+                                  Style="{StaticResource MaterialComboBoxStyle}">
+                            <ComboBoxItem x:Uid="Material_Element_Target_Toolbar" Tag="Toolbar" />
+                            <ComboBoxItem x:Uid="Material_Element_Target_Surface" Tag="Surface" />
+                            <ComboBoxItem x:Uid="Material_Element_Target_Button" Tag="Button" />
+                            <ComboBoxItem x:Uid="Material_Element_Target_Search" Tag="Search" />
+                            <ComboBoxItem x:Uid="Material_Element_Target_Notification" Tag="Notification" />
+                        </ComboBox>
+                        <TextBox x:Name="ElementColor"
+                                 x:Uid="Material_Element_Color_Input"
+                                 MaxLength="9"
+                                 Style="{StaticResource MaterialTextBoxStyle}" />
+                        <TextBox x:Name="ElementFont"
+                                 x:Uid="Material_Element_Font_Input"
+                                 Style="{StaticResource MaterialTextBoxStyle}" />
+                        <StackPanel Spacing="12">
+                            <muxc:NumberBox x:Name="ElementSize" x:Uid="Material_Element_Size_Input" Minimum="8" Maximum="72" SpinButtonPlacementMode="Compact" Value="14" />
+                            <muxc:NumberBox x:Name="ElementRadius" x:Uid="Material_Element_Radius_Input" Minimum="0" Maximum="48" SpinButtonPlacementMode="Compact" Value="20" />
+                            <muxc:NumberBox x:Name="ElementSpacing" x:Uid="Material_Element_Spacing_Input" Minimum="0" Maximum="48" SpinButtonPlacementMode="Compact" Value="12" />
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <Button x:Uid="Material_ElementEditor_Apply" Click="ApplyElementOverride_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialFilledButtonStyle}" />
+                            <Button x:Uid="Material_ElementEditor_Reset" Click="ResetElementOverrides_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBox x:Uid="Material_Element_Json_Input"
+                             AcceptsReturn="True"
+                             FontFamily="Cascadia Mono"
+                             MaxLength="16384"
+                             MinHeight="96"
+                             Text="{x:Bind ViewModel.InterfaceElementOverrides, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             TextWrapping="Wrap"
+                             Style="{StaticResource MaterialTextBoxStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_Integrations_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_Integrations_Description" Style="{StaticResource MaterialBodyStyle}" />
+
+                    <TextBox x:Uid="Material_ExternalEditor_Path"
+                             Text="{x:Bind ViewModel.ExternalEditorPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource MaterialTextBoxStyle}" />
+                    <StackPanel Spacing="8">
+                        <Button x:Uid="Material_ExternalEditor_Browse" Click="BrowseExternalEditor_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_ExternalEditor_Open" Click="OpenExternalEditor_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialFilledButtonStyle}" />
+                    </StackPanel>
+
+                    <TextBox x:Uid="Material_GitHubDesktop_Path"
+                             Text="{x:Bind ViewModel.GitHubDesktopPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource MaterialTextBoxStyle}" />
+                    <StackPanel Spacing="8">
+                        <Button x:Uid="Material_GitHubDesktop_Browse" Click="BrowseGitHubDesktop_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_GitHubDesktop_Open" Click="OpenGitHubDesktop_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialFilledButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_History_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_History_Description" Style="{StaticResource MaterialBodyStyle}" />
+                    <TextBox x:Name="SnapshotLabel" x:Uid="Material_History_LabelInput" MaxLength="120" Style="{StaticResource MaterialTextBoxStyle}" />
+                    <StackPanel x:Name="HistoryActions" Spacing="8">
+                        <Button x:Uid="Material_History_Snapshot" Click="CreateSnapshot_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialFilledButtonStyle}" />
+                        <Button x:Uid="Material_History_Refresh" Click="RefreshVersions_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_History_Label" Click="SetVersionLabel_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_History_Diff" Click="DiffVersion_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_History_Restore" Click="RestoreVersion_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <Button x:Uid="Material_History_Export" Click="ExportHistory_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                        <muxc:NumberBox x:Name="HistoryRetention"
+                                        x:Uid="Material_History_Retention"
+                                        Minimum="1" Maximum="500"
+                                        SpinButtonPlacementMode="Compact"
+                                        Value="{x:Bind ViewModel.VersionHistoryRetention, Mode=TwoWay}" />
+                        <Button x:Uid="Material_History_Prune" Click="PruneHistory_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                    </StackPanel>
+                    <ProgressRing x:Name="HistoryProgress" Width="32" Height="32" HorizontalAlignment="Left" IsActive="False" Visibility="Collapsed" />
+                    <ListView x:Name="VersionList" x:Uid="Material_History_List" ItemsSource="{x:Bind VersionHistory, Mode=OneWay}" MaxHeight="240">
+                        <ListView.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" TextWrapping="WrapWholeWords" /></DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBox x:Name="HistoryDiff"
+                             x:Uid="Material_History_DiffOutput"
+                             AcceptsReturn="True"
+                             FontFamily="Cascadia Mono"
+                             IsReadOnly="True"
+                             MaxHeight="280"
+                             TextWrapping="NoWrap"
+                             Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <ContentDialog x:Name="RestoreConfirmationDialog"
+                           x:Uid="Material_History_RestoreDialog"
+                           DefaultButton="Primary" />
+
+            <Border Style="{StaticResource MaterialCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Uid="Material_Notifications_Title" Style="{StaticResource MaterialSectionTitleStyle}" />
+                    <TextBlock x:Uid="Material_Notifications_Description" Style="{StaticResource MaterialBodyStyle}" />
+                    <StackPanel Spacing="8">
+                        <Button x:Uid="Material_Notifications_Test" Click="TestNotification_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialFilledButtonStyle}" />
+                        <Button x:Uid="Material_Notifications_Clear" Click="ClearNotificationHistory_Click" HorizontalAlignment="Stretch" Style="{StaticResource MaterialOutlinedButtonStyle}" />
+                    </StackPanel>
+                    <ListView x:Uid="Material_Notifications_History" ItemsSource="{x:Bind NotificationHistory, Mode=OneWay}" MaxHeight="240">
+                        <ListView.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" TextWrapping="WrapWholeWords" /></DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <TextBlock x:Name="NotificationAnnouncer"
+                   Width="1"
+                   Height="1"
+                   Opacity="0"
+                   IsHitTestVisible="False"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <Popup x:Name="NotificationPopup" IsLightDismissEnabled="False">
+            <Grid x:Name="NotificationPopupHost"
+                  Width="360"
+                  MaxHeight="360"
+                  SizeChanged="NotificationPopupHost_SizeChanged">
+                <ListView x:Name="NotificationStack"
+                          x:Uid="Material_Notifications_Active"
+                          Canvas.ZIndex="10"
+                          IsTabStop="False"
+                          ItemsSource="{x:Bind ActiveNotifications, Mode=OneWay}"
+                          SelectionMode="None">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Border MinHeight="56"
+                                    Margin="0,4"
+                                    Padding="{ThemeResource MaterialNotificationPadding}"
+                                    Background="{ThemeResource MaterialNotificationBrush}"
+                                    BorderBrush="{ThemeResource MaterialOutlineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{ThemeResource MaterialNotificationCornerRadius}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center"
+                                               FontFamily="{ThemeResource MaterialNotificationFontFamily}"
+                                               FontSize="{ThemeResource MaterialNotificationFontSize}"
+                                               Foreground="{ThemeResource MaterialNotificationForegroundBrush}"
+                                               Text="{Binding}"
+                                               TextWrapping="WrapWholeWords" />
+                                    <Button Grid.Column="1"
+                                            x:Uid="Material_Notifications_Dismiss"
+                                            MinWidth="44"
+                                            MinHeight="44"
+                                            Click="DismissNotification_Click"
+                                            Content="&#xE711;"
+                                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                            Tag="{Binding}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Popup>
+    </Grid>
+</Page>

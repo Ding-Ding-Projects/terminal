@@ -1,0 +1,14 @@
+title: Ding-Ding Projects Terminal
+description: Fork features, engineering notes, verification, and operations
+url: https://ding-ding-projects.github.io
+baseurl: /terminal
+repository: Ding-Ding-Projects/terminal
+theme: jekyll-theme-cayman
+show_downloads: true
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: true
+exclude:
+  - reference/customtextlayout.xlsx

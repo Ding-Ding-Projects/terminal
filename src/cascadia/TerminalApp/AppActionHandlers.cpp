@@ -5,11 +5,14 @@
 #include "App.h"
 
 #include "TerminalPage.h"
+#include "ExternalToolService.h"
 #include "ScratchpadContent.h"
 #include "../WinRTUtils/inc/WtExeUtils.h"
 #include "../../types/inc/utils.hpp"
 #include "../TerminalSettingsAppAdapterLib/TerminalSettings.h"
 #include "Utils.h"
+
+#include <winrt/Windows.Data.Json.h>
 
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
 using namespace winrt::Windows::UI::Xaml;
@@ -27,6 +30,134 @@ namespace winrt
 {
     namespace MUX = Microsoft::UI::Xaml;
     using IInspectable = Windows::Foundation::IInspectable;
+}
+
+namespace
+{
+    constexpr size_t NotificationEntryCodeUnitLimit{ 384 };
+    constexpr size_t NotificationHistorySerializedCodeUnitLimit{ 3072 };
+
+    winrt::hstring _boundNotificationEntry(const std::wstring_view value)
+    {
+        auto length = std::min(value.size(), NotificationEntryCodeUnitLimit);
+        if (length < value.size() && length > 0)
+        {
+            const auto trailing = value[length - 1];
+            if (trailing >= 0xd800 && trailing <= 0xdbff)
+            {
+                --length;
+            }
+        }
+        return winrt::hstring{ value.substr(0, length) };
+    }
+
+    winrt::hstring _integrationMessage(const InterfaceLanguageMode mode,
+                                       const winrt::hstring& english,
+                                       const winrt::hstring& cantonese)
+    {
+        switch (mode)
+        {
+        case InterfaceLanguageMode::Cantonese:
+            return cantonese;
+        case InterfaceLanguageMode::Bilingual:
+            return til::hstring_format(FMT_COMPILE(L"{} · {}"), english, cantonese);
+        case InterfaceLanguageMode::English:
+        default:
+            return english;
+        }
+    }
+
+    void _recordMaterialNotificationHistory(const winrt::hstring& message,
+                                            const int32_t configuredLimit,
+                                            const bool persistent) noexcept
+    {
+        try
+        {
+            using namespace winrt::Windows::Data::Json;
+            const auto prefix = persistent ? L"⚠ " : L"✓ ";
+            const auto entry = _boundNotificationEntry(til::hstring_format(FMT_COMPILE(L"{}{}"), prefix, message));
+
+            JsonArray history;
+            const auto values = winrt::Windows::Storage::ApplicationData::Current().LocalSettings().Values();
+            if (const auto stored = values.TryLookup(L"MaterialNotificationHistory"))
+            {
+                try
+                {
+                    history = JsonArray::Parse(winrt::unbox_value<winrt::hstring>(stored));
+                }
+                catch (...)
+                {
+                    history = JsonArray{};
+                }
+            }
+
+            const auto limit = gsl::narrow<uint32_t>(std::clamp(configuredLimit, 1, 500));
+            JsonArray sanitized;
+            sanitized.Append(JsonValue::CreateStringValue(entry));
+            for (const auto& value : history)
+            {
+                if (sanitized.Size() >= limit)
+                {
+                    break;
+                }
+                if (value.ValueType() == JsonValueType::String)
+                {
+                    sanitized.Append(JsonValue::CreateStringValue(_boundNotificationEntry(value.GetString())));
+                }
+            }
+            while (sanitized.Size() > 1 && sanitized.Stringify().size() > NotificationHistorySerializedCodeUnitLimit)
+            {
+                sanitized.RemoveAtEnd();
+            }
+            values.Insert(L"MaterialNotificationHistory", winrt::box_value(sanitized.Stringify()));
+        }
+        CATCH_LOG()
+    }
+
+    void _showTransientIntegrationSuccess(const winrt::Windows::UI::Xaml::FrameworkElement& target,
+                                          const winrt::Windows::UI::Xaml::ElementTheme requestedTheme,
+                                          const winrt::hstring& title,
+                                          const winrt::hstring& message)
+    {
+        auto tip = winrt::MUX::Controls::TeachingTip{};
+        tip.Title(title);
+        tip.Subtitle(message);
+        tip.Target(target);
+        tip.RequestedTheme(requestedTheme);
+        tip.PreferredPlacement(winrt::MUX::Controls::TeachingTipPlacementMode::BottomRight);
+        tip.ShouldConstrainToRootBounds(true);
+        tip.IsLightDismissEnabled(false);
+        try
+        {
+            const auto resources = winrt::Windows::UI::Xaml::Application::Current().Resources();
+            const auto apply = [&](const wchar_t* key, const auto& setter) {
+                const auto boxedKey = winrt::box_value(key);
+                if (resources.HasKey(boxedKey))
+                {
+                    setter(resources.Lookup(boxedKey));
+                }
+            };
+            apply(L"MaterialNotificationFontFamily", [&](const auto& value) { tip.FontFamily(value.as<winrt::Windows::UI::Xaml::Media::FontFamily>()); });
+            apply(L"MaterialNotificationFontSize", [&](const auto& value) { tip.FontSize(winrt::unbox_value<double>(value)); });
+            apply(L"MaterialNotificationPadding", [&](const auto& value) { tip.Padding(winrt::unbox_value<winrt::Windows::UI::Xaml::Thickness>(value)); });
+            apply(L"MaterialNotificationCornerRadius", [&](const auto& value) { tip.CornerRadius(winrt::unbox_value<winrt::Windows::UI::Xaml::CornerRadius>(value)); });
+            apply(L"MaterialNotificationBrush", [&](const auto& value) { tip.Background(value.as<winrt::Windows::UI::Xaml::Media::Brush>()); });
+            apply(L"MaterialNotificationForegroundBrush", [&](const auto& value) { tip.Foreground(value.as<winrt::Windows::UI::Xaml::Media::Brush>()); });
+        }
+        CATCH_LOG()
+        winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetName(
+            tip,
+            til::hstring_format(FMT_COMPILE(L"{}: {}"), title, message));
+
+        // Keep the programmatic TeachingTip and its timer alive until Toast
+        // closes it. The holder deliberately releases the cycle on Closed.
+        auto lifetime = std::make_shared<std::shared_ptr<Toast>>();
+        *lifetime = std::make_shared<Toast>(tip);
+        tip.Closed([lifetime](auto&&, auto&&) {
+            lifetime->reset();
+        });
+        (*lifetime)->Open();
+    }
 }
 
 namespace winrt::TerminalApp::implementation
@@ -1112,6 +1243,249 @@ namespace winrt::TerminalApp::implementation
         {
             control.OpenCWD();
             args.Handled(true);
+        }
+    }
+
+    void TerminalPage::_HandleOpenInGitHubDesktop(const IInspectable& /*sender*/,
+                                                  const ActionEventArgs& args)
+    {
+        args.Handled(true);
+        _OpenActivePathInGitHubDesktop(_settings.GlobalSettings().GitHubDesktopPath());
+    }
+
+    void TerminalPage::_OpenActivePathInGitHubDesktop(const winrt::hstring& configuredPath)
+    {
+        if (const auto& control{ _GetActiveControl() })
+        {
+            if (const auto workingDirectory = control.WorkingDirectory(); !workingDirectory.empty())
+            {
+                _OpenInGitHubDesktop(workingDirectory, configuredPath);
+                return;
+            }
+        }
+
+        const auto mode = _settings.GlobalSettings().InterfaceLanguageMode();
+        _ShowGitHubDesktopFailure(_integrationMessage(
+            mode,
+            RS_(L"GitHubDesktopInvalidWorkingDirectory_English"),
+            RS_(L"GitHubDesktopInvalidWorkingDirectory_Cantonese")));
+    }
+
+    safe_void_coroutine TerminalPage::_OpenInGitHubDesktop(winrt::hstring workingDirectory, winrt::hstring configuredPath)
+    {
+        const auto weak = get_weak();
+        const auto dispatcher = Dispatcher();
+
+        co_await winrt::resume_background();
+
+        const ::TerminalApp::ExternalTools::ExternalToolService service;
+        std::optional<std::filesystem::path> configuredLauncher;
+        if (!configuredPath.empty())
+        {
+            configuredLauncher.emplace(std::wstring_view{ configuredPath });
+        }
+        const auto result = service.OpenInGitHubDesktop(std::filesystem::path{ std::wstring_view{ workingDirectory } }, configuredLauncher);
+        if (result)
+        {
+            co_await wil::resume_foreground(dispatcher);
+            if (const auto page = weak.get())
+            {
+                const auto& globalSettings = page->_settings.GlobalSettings();
+                const auto mode = globalSettings.InterfaceLanguageMode();
+                const auto title = _integrationMessage(
+                    mode,
+                    RS_(L"GitHubDesktopSuccessTitle_English"),
+                    RS_(L"GitHubDesktopSuccessTitle_Cantonese"));
+                const auto message = _integrationMessage(
+                    mode,
+                    RS_(L"GitHubDesktopOpened_English"),
+                    RS_(L"GitHubDesktopOpened_Cantonese"));
+                _recordMaterialNotificationHistory(message, globalSettings.NotificationHistoryLimit(), false);
+                _showTransientIntegrationSuccess(
+                    page.as<winrt::Windows::UI::Xaml::FrameworkElement>(),
+                    globalSettings.CurrentTheme().RequestedTheme(),
+                    title,
+                    message);
+            }
+            co_return;
+        }
+
+        co_await wil::resume_foreground(dispatcher);
+        if (const auto page = weak.get())
+        {
+            const auto mode = page->_settings.GlobalSettings().InterfaceLanguageMode();
+            switch (result.Error)
+            {
+            case ::TerminalApp::ExternalTools::LaunchError::GitHubDesktopNotFound:
+                page->_ShowGitHubDesktopFailure(_integrationMessage(
+                    mode,
+                    RS_(L"GitHubDesktopNotFound_English"),
+                    RS_(L"GitHubDesktopNotFound_Cantonese")));
+                break;
+            case ::TerminalApp::ExternalTools::LaunchError::LaunchFailed:
+            {
+                std::wstring message{ _integrationMessage(
+                    mode,
+                    RS_(L"GitHubDesktopLaunchFailed_English"),
+                    RS_(L"GitHubDesktopLaunchFailed_Cantonese")) };
+                if (result.SystemError)
+                {
+                    message.append(L" (");
+                    message.append(std::to_wstring(result.SystemError.value()));
+                    message.push_back(L')');
+                }
+                page->_ShowGitHubDesktopFailure(winrt::hstring{ message });
+                break;
+            }
+            case ::TerminalApp::ExternalTools::LaunchError::InvalidWorkingDirectory:
+            default:
+                page->_ShowGitHubDesktopFailure(_integrationMessage(
+                    mode,
+                    RS_(L"GitHubDesktopInvalidWorkingDirectory_English"),
+                    RS_(L"GitHubDesktopInvalidWorkingDirectory_Cantonese")));
+                break;
+            }
+        }
+    }
+
+    void TerminalPage::_ShowGitHubDesktopFailure(const winrt::hstring& message)
+    {
+        const auto& globalSettings = _settings.GlobalSettings();
+        const auto mode = globalSettings.InterfaceLanguageMode();
+        _recordMaterialNotificationHistory(message, globalSettings.NotificationHistoryLimit(), true);
+        if (const auto tip = FindName(L"GitHubDesktopFailureToast").try_as<MUX::Controls::TeachingTip>())
+        {
+            _UpdateTeachingTipTheme(tip.try_as<winrt::Windows::UI::Xaml::FrameworkElement>());
+            tip.Title(_integrationMessage(
+                mode,
+                RS_(L"GitHubDesktopFailureTitle_English"),
+                RS_(L"GitHubDesktopFailureTitle_Cantonese")));
+            GitHubDesktopFailureMessage().Text(message);
+
+            // Failures intentionally do not use Toast: they remain available
+            // until the user explicitly dismisses the nonmodal TeachingTip.
+            tip.IsOpen(true);
+        }
+    }
+
+    safe_void_coroutine TerminalPage::_OpenSettingsInExternalEditor(winrt::hstring executable)
+    {
+        const auto weak = get_weak();
+        const auto dispatcher = Dispatcher();
+
+        co_await winrt::resume_background();
+
+        std::filesystem::path settingsFile;
+        std::filesystem::path settingsDirectory;
+        try
+        {
+            settingsFile = std::wstring_view{ CascadiaSettings::SettingsPath() };
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+        }
+        try
+        {
+            settingsDirectory = std::wstring_view{ CascadiaSettings::SettingsDirectory() };
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+        }
+
+        const ::TerminalApp::ExternalTools::ExternalToolService service;
+        std::optional<std::filesystem::path> configuredEditor;
+        if (!executable.empty())
+        {
+            configuredEditor.emplace(std::wstring_view{ executable });
+        }
+        const auto result = service.OpenInExternalEditor(
+            configuredEditor,
+            settingsFile,
+            settingsDirectory);
+        if (result)
+        {
+            co_await wil::resume_foreground(dispatcher);
+            if (const auto page = weak.get())
+            {
+                const auto& globalSettings = page->_settings.GlobalSettings();
+                const auto mode = globalSettings.InterfaceLanguageMode();
+                const auto title = _integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorSuccessTitle_English"),
+                    RS_(L"ExternalEditorSuccessTitle_Cantonese"));
+                const auto message = _integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorOpened_English"),
+                    RS_(L"ExternalEditorOpened_Cantonese"));
+                _recordMaterialNotificationHistory(message, globalSettings.NotificationHistoryLimit(), false);
+                _showTransientIntegrationSuccess(
+                    page.as<winrt::Windows::UI::Xaml::FrameworkElement>(),
+                    globalSettings.CurrentTheme().RequestedTheme(),
+                    title,
+                    message);
+            }
+            co_return;
+        }
+
+        co_await wil::resume_foreground(dispatcher);
+        if (const auto page = weak.get())
+        {
+            const auto mode = page->_settings.GlobalSettings().InterfaceLanguageMode();
+            switch (result.Error)
+            {
+            case ::TerminalApp::ExternalTools::LaunchError::ExternalEditorNotFound:
+                page->_ShowExternalEditorFailure(_integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorNotFound_English"),
+                    RS_(L"ExternalEditorNotFound_Cantonese")));
+                break;
+            case ::TerminalApp::ExternalTools::LaunchError::ExternalEditorTargetUnavailable:
+                page->_ShowExternalEditorFailure(_integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorTargetUnavailable_English"),
+                    RS_(L"ExternalEditorTargetUnavailable_Cantonese")));
+                break;
+            case ::TerminalApp::ExternalTools::LaunchError::LaunchFailed:
+            {
+                std::wstring message{ _integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorLaunchFailed_English"),
+                    RS_(L"ExternalEditorLaunchFailed_Cantonese")) };
+                if (result.SystemError)
+                {
+                    message.append(L" (");
+                    message.append(std::to_wstring(result.SystemError.value()));
+                    message.push_back(L')');
+                }
+                page->_ShowExternalEditorFailure(winrt::hstring{ message });
+                break;
+            }
+            default:
+                page->_ShowExternalEditorFailure(_integrationMessage(
+                    mode,
+                    RS_(L"ExternalEditorTargetUnavailable_English"),
+                    RS_(L"ExternalEditorTargetUnavailable_Cantonese")));
+                break;
+            }
+        }
+    }
+
+    void TerminalPage::_ShowExternalEditorFailure(const winrt::hstring& message)
+    {
+        const auto& globalSettings = _settings.GlobalSettings();
+        const auto mode = globalSettings.InterfaceLanguageMode();
+        _recordMaterialNotificationHistory(message, globalSettings.NotificationHistoryLimit(), true);
+        if (const auto tip = FindName(L"ExternalEditorFailureToast").try_as<MUX::Controls::TeachingTip>())
+        {
+            _UpdateTeachingTipTheme(tip.try_as<winrt::Windows::UI::Xaml::FrameworkElement>());
+            tip.Title(_integrationMessage(
+                mode,
+                RS_(L"ExternalEditorFailureTitle_English"),
+                RS_(L"ExternalEditorFailureTitle_Cantonese")));
+            ExternalEditorFailureMessage().Text(message);
+            tip.IsOpen(true);
         }
     }
 

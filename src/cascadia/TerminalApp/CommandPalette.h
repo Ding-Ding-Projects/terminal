@@ -81,11 +81,21 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::UI::Xaml::DispatcherTimer _pointerExitTimer{ nullptr }; // timer to debounce pointer exit events (used to smooth preview transitions)
 
         bool _lastFilterTextWasEmpty{ true };
+        enum class RegexFilterState
+        {
+            None,
+            Invalid,
+            BudgetExceeded,
+        };
+        static constexpr std::chrono::milliseconds RegexFilterBudget{ 250 };
+        RegexFilterState _regexFilterState{ RegexFilterState::None };
 
         void _populateCommands();
+        void _attachItemChangedCallback(const winrt::TerminalApp::FilteredCommand& command);
 
         void _filterTextChanged(const Windows::Foundation::IInspectable& sender,
                                 const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _setRegexFilterStatus();
         void _previewKeyDownHandler(const Windows::Foundation::IInspectable& sender,
                                     const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
 

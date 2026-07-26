@@ -278,6 +278,24 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::NewTabPosition)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::InterfaceLanguageMode)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "english", ValueType::English },
+        pair_type{ "cantonese", ValueType::Cantonese },
+        pair_type{ "bilingual", ValueType::Bilingual },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::InterfaceDensity)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "compact", ValueType::Compact },
+        pair_type{ "comfortable", ValueType::Comfortable },
+        pair_type{ "spacious", ValueType::Spacious },
+    };
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::FirstWindowPreference)
 {
     JSON_MAPPINGS(4) = {

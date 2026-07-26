@@ -9,6 +9,8 @@
 #include "Compatibility.h"
 #include "Rendering.h"
 #include "RenderingViewModel.h"
+#include "MaterialIntegration.h"
+#include "MaterialIntegrationViewModel.h"
 #include "Extensions.h"
 #include "Actions.h"
 #include "ProfileViewModel.h"
@@ -27,6 +29,9 @@
 
 #include <dwmapi.h>
 #include <fmt/compile.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Data.Json.h>
+#include <winrt/Windows.Storage.h>
 
 namespace winrt
 {
@@ -44,6 +49,53 @@ using namespace winrt::Windows::Foundation::Collections;
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
+    namespace
+    {
+        void _recordAutomaticHistoryWarning(const hstring& message, const int32_t requestedLimit)
+        try
+        {
+            constexpr size_t entryLimit{ 384 };
+            constexpr size_t serializedLimit{ 3072 };
+            const auto boundedMessage = hstring{ std::wstring_view{ message }.substr(0, std::min(entryLimit, static_cast<size_t>(message.size()))) };
+            const auto limit = gsl::narrow<uint32_t>(std::clamp(requestedLimit, 1, 500));
+            std::vector<hstring> entries{ boundedMessage };
+
+            const auto values = Windows::Storage::ApplicationData::Current().LocalSettings().Values();
+            if (const auto stored = values.TryLookup(L"MaterialNotificationHistory"))
+            {
+                try
+                {
+                    const auto storedArray = Windows::Data::Json::JsonArray::Parse(unbox_value<hstring>(stored));
+                    for (const auto& item : storedArray)
+                    {
+                        if (entries.size() >= limit || item.ValueType() != Windows::Data::Json::JsonValueType::String)
+                        {
+                            continue;
+                        }
+                        const auto candidate = item.GetString();
+                        if (candidate != boundedMessage)
+                        {
+                            entries.emplace_back(std::wstring_view{ candidate }.substr(0, std::min(entryLimit, static_cast<size_t>(candidate.size()))));
+                        }
+                    }
+                }
+                CATCH_LOG()
+            }
+
+            Windows::Data::Json::JsonArray array;
+            for (const auto& entry : entries)
+            {
+                array.Append(Windows::Data::Json::JsonValue::CreateStringValue(entry));
+            }
+            while (array.Size() > 1 && array.Stringify().size() > serializedLimit)
+            {
+                array.RemoveAtEnd();
+            }
+            values.Insert(L"MaterialNotificationHistory", box_value(array.Stringify()));
+        }
+        CATCH_LOG()
+    }
+
     // GH#19927 - Walk the visual tree of the given element to find any
     // Popups and set the theme on their Child element. In XAML Islands,
     // popup children render in the PopupRoot (separate from the content
@@ -105,6 +157,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _profileVMs{ single_threaded_observable_vector<Editor::ProfileViewModel>() }
     {
         InitializeComponent();
+        _SetSettingsRegexMode(false);
         _UpdateBackgroundForMica();
 
         _newTabMenuPageVM = winrt::make<NewTabMenuViewModel>(_settingsClone);
@@ -182,11 +235,14 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
         }
         OpenJsonNavItem().Icon(_fontIconForNavTag(openJsonTag));
+        MaterialIntegrationNavItem().Icon(_fontIconForNavTag(materialIntegrationTag));
         WUX::Controls::ToolTipService::SetToolTip(OpenJsonNavItem(), box_value(RS_(L"Nav_OpenJSON/Content")));
+        WUX::Controls::ToolTipService::SetToolTip(MaterialIntegrationNavItem(), box_value(RS_(L"Nav_MaterialIntegration/Content")));
 
         Automation::AutomationProperties::SetHelpText(SaveButton(), RS_(L"Settings_SaveSettingsButton/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
         Automation::AutomationProperties::SetHelpText(ResetButton(), RS_(L"Settings_ResetSettingsButton/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
         Automation::AutomationProperties::SetHelpText(OpenJsonNavItem(), RS_(L"Nav_OpenJSON/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetHelpText(MaterialIntegrationNavItem(), RS_(L"Nav_MaterialIntegration/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
 
         _breadcrumbs = single_threaded_observable_vector<IInspectable>();
         _UpdateSearchIndex();
@@ -674,6 +730,27 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 contentFrame().Navigate(xaml_typename<Editor::GlobalAppearance>(), winrt::make<NavigateToPageArgs>(winrt::make<GlobalAppearanceViewModel>(_settingsClone.GlobalSettings()), *this, elementToFocus));
                 _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_Appearance/Content"), BreadcrumbSubPage::None));
             }
+            else if (*clickedItemTag == materialIntegrationTag)
+            {
+                contentFrame().Navigate(xaml_typename<Editor::MaterialIntegration>(), winrt::make<NavigateToPageArgs>(winrt::make<MaterialIntegrationViewModel>(_settingsClone.GlobalSettings()), *this, elementToFocus));
+                _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, RS_(L"Nav_MaterialIntegration/Content"), BreadcrumbSubPage::None));
+
+                if (const auto page = contentFrame().Content().try_as<Editor::MaterialIntegration>())
+                {
+                    page.OpenGitHubDesktopRequested([weakThis{ get_weak() }](auto&&, const hstring& configuredPath) {
+                        if (const auto strongThis = weakThis.get())
+                        {
+                            strongThis->OpenGitHubDesktop.raise(*strongThis, configuredPath);
+                        }
+                    });
+                    page.OpenExternalEditorRequested([weakThis{ get_weak() }](auto&&, const hstring& executable) {
+                        if (const auto strongThis = weakThis.get())
+                        {
+                            strongThis->OpenExternalEditor.raise(*strongThis, executable);
+                        }
+                    });
+                }
+            }
             else if (*clickedItemTag == addProfileTag)
             {
                 auto addProfileState{ winrt::make<AddProfilePageNavigationState>(_settingsClone) };
@@ -861,10 +938,76 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void MainPage::SaveButton_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*args*/)
     {
         _settingsClone.LogSettingChanges(false);
-        if (!_settingsClone.WriteSettingsToDisk())
+        if (_settingsClone.WriteSettingsToDisk())
+        {
+            _SnapshotSavedSettings();
+        }
+        else
         {
             ShowLoadWarningsDialog.raise(*this, _settingsClone.Warnings());
         }
+    }
+
+    safe_void_coroutine MainPage::_SnapshotSavedSettings()
+    {
+        const auto lifetime = get_strong();
+        ::Microsoft::Terminal::Settings::Editor::History::HistoryConfiguration configuration;
+        configuration.AppDataDirectory = std::filesystem::path{ std::wstring_view{ Model::CascadiaSettings::SettingsDirectory() } };
+        configuration.Retention = gsl::narrow<size_t>(std::clamp(_settingsClone.GlobalSettings().VersionHistoryRetention(), 1, 500));
+        const auto settingsPath = std::filesystem::path{ std::wstring_view{ Model::CascadiaSettings::SettingsPath() } };
+        const auto label = std::wstring{ RS_(L"Material_History_AutoSaveLabel") };
+        const auto dispatcher = Dispatcher();
+        const auto notificationLimit = _settingsClone.GlobalSettings().NotificationHistoryLimit();
+
+        co_await winrt::resume_background();
+        ::Microsoft::Terminal::Settings::Editor::History::LocalVersionHistoryService history{ std::move(configuration) };
+        const auto result = history.Snapshot(settingsPath, label);
+        const auto warning = !result ? std::optional{ result.Error } : result.MaintenanceWarning;
+        if (warning)
+        {
+            LOG_HR_MSG(E_FAIL, "Automatic settings history reported error %u.", static_cast<unsigned int>(warning->Code));
+            co_await wil::resume_foreground(dispatcher);
+
+            const auto mode = _settingsClone.GlobalSettings().InterfaceLanguageMode();
+            const auto englishTitle = RS_(L"Material_Notice_HistoryError_English");
+            const auto cantoneseTitle = RS_(L"Material_Notice_HistoryError_Cantonese");
+            const auto englishMessage = result ? RS_(L"Material_History_AutoMaintenanceFailed_English") : RS_(L"Material_History_AutoSnapshotFailed_English");
+            const auto cantoneseMessage = result ? RS_(L"Material_History_AutoMaintenanceFailed_Cantonese") : RS_(L"Material_History_AutoSnapshotFailed_Cantonese");
+            const auto selectCopy = [&](const hstring& english, const hstring& cantonese) {
+                switch (mode)
+                {
+                case Model::InterfaceLanguageMode::Cantonese:
+                    return cantonese;
+                case Model::InterfaceLanguageMode::Bilingual:
+                    return hstring{ std::wstring{ english } + L"\n" + std::wstring{ cantonese } };
+                case Model::InterfaceLanguageMode::English:
+                default:
+                    return english;
+                }
+            };
+            const auto title = selectCopy(englishTitle, cantoneseTitle);
+            const auto message = selectCopy(englishMessage, cantoneseMessage);
+            _recordAutomaticHistoryWarning(message, notificationLimit);
+            _ShowAutomaticHistoryWarning(title, message);
+        }
+    }
+
+    void MainPage::_ShowAutomaticHistoryWarning(const hstring& title, const hstring& message)
+    {
+        if (!_automaticHistoryWarning)
+        {
+            _automaticHistoryWarning = MUX::Controls::TeachingTip{};
+            _automaticHistoryWarning.Target(get_strong().as<FrameworkElement>());
+            _automaticHistoryWarning.PreferredPlacement(MUX::Controls::TeachingTipPlacementMode::BottomRight);
+            _automaticHistoryWarning.ShouldConstrainToRootBounds(true);
+            _automaticHistoryWarning.IsLightDismissEnabled(true);
+        }
+        _automaticHistoryWarning.Title(title);
+        _automaticHistoryWarning.Subtitle(message);
+        Windows::UI::Xaml::Automation::AutomationProperties::SetName(
+            _automaticHistoryWarning,
+            til::hstring_format(FMT_COMPILE(L"{}: {}"), title, message));
+        _automaticHistoryWarning.IsOpen(true);
     }
 
     void MainPage::ResetButton_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*args*/)
@@ -1189,47 +1332,471 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             co_return;
         }
 
-        // remove leading spaces
-        std::wstring queryW{ sender.Text() };
-        const auto firstNonSpace{ queryW.find_first_not_of(L' ') };
-        if (firstNonSpace == std::wstring::npos)
+        if (SettingsRegexModeButton().IsChecked().GetBoolean())
         {
-            // only spaces
-            const auto& searchBox = SettingsSearchBox();
-            searchBox.ItemsSource(nullptr);
-            searchBox.IsSuggestionListOpen(false);
-            co_return;
+            _settingsRegexSyncing = true;
+            SettingsRegexPatternBox().Text(sender.Text());
+            _settingsRegexSyncing = false;
+            _UpdateSettingsRegexPreview();
+        }
+        _StartSettingsSearch();
+        co_return;
+    }
+
+    void MainPage::_StartSettingsSearch()
+    {
+        auto query = std::wstring{ SettingsSearchBox().Text() };
+        const auto options = _SettingsSearchOptions();
+        if (!options.UseRegex)
+        {
+            const auto firstNonSpace = query.find_first_not_of(L' ');
+            if (firstNonSpace == std::wstring::npos)
+            {
+                query.clear();
+            }
+            else
+            {
+                query.erase(0, firstNonSpace);
+            }
         }
 
-        const hstring sanitizedQuery{ queryW.substr(firstNonSpace) };
-        if (sanitizedQuery.empty())
+        const auto generation = ++_settingsSearchGeneration;
+        if (_currentSearch && _currentSearch.Status() == AsyncStatus::Started)
         {
-            // empty query
-            const auto& searchBox = SettingsSearchBox();
-            searchBox.ItemsSource(nullptr);
-            searchBox.IsSuggestionListOpen(false);
-            co_return;
-        }
-
-        if (_currentSearch)
-        {
-            // a newer search has started, abandon this one
             _currentSearch.Cancel();
-            co_return;
         }
-        _currentSearch = SearchIndex::Instance().SearchAsync(sanitizedQuery,
+
+        if (query.empty())
+        {
+            SettingsSearchBox().ItemsSource(nullptr);
+            SettingsSearchBox().IsSuggestionListOpen(false);
+            SettingsRegexSearchStatus().Visibility(Visibility::Collapsed);
+            return;
+        }
+
+        if (options.UseRegex)
+        {
+            const auto validation = ::Microsoft::Terminal::Control::RegexBuilderEngine::Evaluate(query, L"", options.RegexFlags);
+            if (!validation.Succeeded())
+            {
+                using Status = ::Microsoft::Terminal::Control::RegexEvaluationStatus;
+                hstring message;
+                switch (validation.Status)
+                {
+                case Status::PatternTooLong:
+                    message = RS_(L"SettingsSearch_RegexPatternTooLong");
+                    break;
+                case Status::SyntaxError:
+                    message = til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"SettingsSearch_RegexSyntaxError"), winrt::to_hstring(validation.IcuErrorName));
+                    break;
+                default:
+                    message = til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"SettingsSearch_RegexRuntimeError"), winrt::to_hstring(validation.IcuErrorName));
+                    break;
+                }
+                SettingsRegexSearchStatus().Text(message);
+                SettingsRegexSearchStatus().Visibility(Visibility::Visible);
+                SettingsSearchBox().ItemsSource(nullptr);
+                SettingsSearchBox().IsSuggestionListOpen(false);
+                return;
+            }
+        }
+        SettingsRegexSearchStatus().Visibility(Visibility::Collapsed);
+        _RunSettingsSearch(hstring{ query }, options, generation);
+    }
+
+    safe_void_coroutine MainPage::_RunSettingsSearch(const hstring query, const SettingsSearchOptions options, const uint64_t generation)
+    {
+        auto operation = SearchIndex::Instance().SearchAsync(query,
                                                              _profileVMs.GetView(),
                                                              get_self<implementation::NewTabMenuViewModel>(_newTabMenuPageVM)->FolderTreeFlatList().GetView(),
                                                              _colorSchemesPageVM.AllColorSchemes().GetView(),
                                                              _extensionsVM.ExtensionPackages().GetView(),
-                                                             _actionsVM.CommandList().GetView());
-        const auto results = co_await _currentSearch;
-        _currentSearch = nullptr;
+                                                             _actionsVM.CommandList().GetView(),
+                                                             options);
+        _currentSearch = operation;
 
-        // Update the UI with the results
-        const auto& searchBox = SettingsSearchBox();
-        searchBox.ItemsSource(results);
-        searchBox.IsSuggestionListOpen(true);
+        Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable> results;
+        try
+        {
+            results = co_await operation;
+        }
+        catch (const hresult_canceled&)
+        {
+            co_return;
+        }
+
+        if (generation != _settingsSearchGeneration)
+        {
+            co_return;
+        }
+
+        _currentSearch = nullptr;
+        SettingsSearchBox().ItemsSource(results);
+        SettingsSearchBox().IsSuggestionListOpen(true);
+    }
+
+    void MainPage::_SetSettingsRegexMode(const bool enabled)
+    {
+        const auto previousSyncState = _settingsRegexSyncing;
+        _settingsRegexSyncing = true;
+        SettingsRegexModeButton().IsChecked(enabled);
+        _settingsRegexSyncing = previousSyncState;
+        SettingsSearchModeText().Text(enabled ? RS_(L"SettingsSearch_ModeRegex") : RS_(L"SettingsSearch_ModePlain"));
+        if (!enabled)
+        {
+            SettingsRegexSearchStatus().Visibility(Visibility::Collapsed);
+        }
+    }
+
+    ::Microsoft::Terminal::Control::RegexBuilderFlags MainPage::_SettingsRegexFlags()
+    {
+        const auto isChecked = [](const CheckBox& checkBox) {
+            const auto value = checkBox.IsChecked();
+            return value && value.Value();
+        };
+
+        ::Microsoft::Terminal::Control::RegexBuilderFlags flags;
+        flags.CaseInsensitive = isChecked(SettingsRegexCaseInsensitive());
+        flags.Multiline = isChecked(SettingsRegexMultiline());
+        flags.DotAll = isChecked(SettingsRegexDotAll());
+        flags.Comments = isChecked(SettingsRegexComments());
+        return flags;
+    }
+
+    SettingsSearchOptions MainPage::_SettingsSearchOptions()
+    {
+        return {
+            .UseRegex = SettingsRegexModeButton().IsChecked().GetBoolean(),
+            .RegexFlags = _SettingsRegexFlags(),
+        };
+    }
+
+    void MainPage::SettingsRegexModeButton_Checked(const IInspectable&, const RoutedEventArgs&)
+    {
+        if (_settingsRegexSyncing)
+        {
+            return;
+        }
+
+        _SetSettingsRegexMode(true);
+        _settingsRegexSyncing = true;
+        SettingsRegexPatternBox().Text(SettingsSearchBox().Text());
+        _settingsRegexSyncing = false;
+        _UpdateSettingsRegexPreview();
+        _StartSettingsSearch();
+    }
+
+    void MainPage::SettingsRegexModeButton_Unchecked(const IInspectable&, const RoutedEventArgs&)
+    {
+        if (_settingsRegexSyncing)
+        {
+            return;
+        }
+
+        _SetSettingsRegexMode(false);
+        _StartSettingsSearch();
+    }
+
+    void MainPage::SettingsRegexBuilderFlyout_Opening(const IInspectable&, const IInspectable&)
+    {
+        _settingsRegexSyncing = true;
+        SettingsRegexPatternBox().Text(SettingsSearchBox().Text());
+        if (!_settingsRegexBuilderInitialized)
+        {
+            SettingsRegexGuideValueBox().Text(RS_(L"SettingsSearch_RegexDefaultGuide"));
+            SettingsRegexSampleBox().Text(RS_(L"SettingsSearch_RegexDefaultSample"));
+            _settingsRegexBuilderInitialized = true;
+        }
+        _settingsRegexSyncing = false;
+        _UpdateSettingsRegexPreview();
+        SettingsRegexPatternBox().Focus(FocusState::Programmatic);
+    }
+
+    void MainPage::SettingsRegexPatternBox_TextChanged(const IInspectable& sender, const TextChangedEventArgs&)
+    {
+        if (_settingsRegexSyncing)
+        {
+            return;
+        }
+
+        _settingsRegexSyncing = true;
+        SettingsSearchBox().Text(sender.as<TextBox>().Text());
+        SettingsRegexModeButton().IsChecked(true);
+        _settingsRegexSyncing = false;
+        _SetSettingsRegexMode(true);
+        _UpdateSettingsRegexPreview();
+        _StartSettingsSearch();
+    }
+
+    void MainPage::SettingsRegexSampleBox_TextChanged(const IInspectable&, const TextChangedEventArgs&)
+    {
+        if (!_settingsRegexSyncing)
+        {
+            _UpdateSettingsRegexPreview();
+        }
+    }
+
+    void MainPage::SettingsRegexBuilderOptionChanged(const IInspectable&, const RoutedEventArgs&)
+    {
+        if (_settingsRegexSyncing)
+        {
+            return;
+        }
+
+        _UpdateSettingsRegexPreview();
+        if (SettingsRegexModeButton().IsChecked().GetBoolean())
+        {
+            _StartSettingsSearch();
+        }
+    }
+
+    void MainPage::_UpdateSettingsRegexPreview()
+    {
+        const auto patternText = SettingsRegexPatternBox().Text();
+        const auto sampleText = SettingsRegexSampleBox().Text();
+        const auto pattern = std::wstring_view{ patternText };
+        const auto sample = std::wstring_view{ sampleText };
+        SettingsRegexApplyButton().IsEnabled(false);
+        SettingsRegexMatchesText().Text(L"");
+
+        if (pattern.empty())
+        {
+            SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexEmptyPattern"));
+            SettingsRegexMatchesText().Text(RS_(L"SettingsSearch_RegexNoMatches"));
+            return;
+        }
+
+        const auto result = ::Microsoft::Terminal::Control::RegexBuilderEngine::Evaluate(pattern, sample, _SettingsRegexFlags());
+        using Status = ::Microsoft::Terminal::Control::RegexEvaluationStatus;
+        switch (result.Status)
+        {
+        case Status::PatternTooLong:
+            SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexPatternTooLong"));
+            return;
+        case Status::SampleTooLong:
+            SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexSampleTooLong"));
+            return;
+        case Status::SyntaxError:
+            SettingsRegexStatusText().Text(til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"SettingsSearch_RegexSyntaxError"), winrt::to_hstring(result.IcuErrorName)));
+            return;
+        case Status::RuntimeError:
+            SettingsRegexStatusText().Text(til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"SettingsSearch_RegexRuntimeError"), winrt::to_hstring(result.IcuErrorName)));
+            return;
+        case Status::Success:
+        default:
+            break;
+        }
+
+        SettingsRegexApplyButton().IsEnabled(true);
+        SettingsRegexStatusText().Text(hstring{ fmt::format(fmt::runtime(std::wstring{ RS_(L"SettingsSearch_RegexValid") }), result.Matches.size(), result.CaptureGroupCount) });
+
+        if (result.Matches.empty())
+        {
+            SettingsRegexMatchesText().Text(RS_(L"SettingsSearch_RegexNoMatches"));
+            return;
+        }
+
+        static constexpr size_t MaxDisplayedMatches{ 20 };
+        static constexpr size_t MaxDisplayedCaptures{ 8 };
+        std::wstring output;
+        const auto matchesToDisplay = std::min(result.Matches.size(), MaxDisplayedMatches);
+        for (size_t matchIndex = 0; matchIndex < matchesToDisplay; ++matchIndex)
+        {
+            const auto& match = result.Matches[matchIndex];
+            auto preview = std::wstring{ sample.substr(match.Range.Start, match.Range.Length) };
+            if (preview.size() > 80)
+            {
+                preview.resize(80);
+                preview.append(L"…");
+            }
+            std::replace(preview.begin(), preview.end(), L'\r', L' ');
+            std::replace(preview.begin(), preview.end(), L'\n', L' ');
+            output.append(fmt::format(FMT_COMPILE(L"{} #{} [{}..{}): \"{}\"\n"),
+                                      std::wstring_view{ RS_(L"SettingsSearch_RegexMatchLabel") },
+                                      matchIndex + 1,
+                                      match.Range.Start,
+                                      match.Range.End(),
+                                      preview));
+
+            const auto capturesToDisplay = std::min(match.Captures.size(), MaxDisplayedCaptures);
+            for (size_t captureIndex = 0; captureIndex < capturesToDisplay; ++captureIndex)
+            {
+                const auto& capture = match.Captures[captureIndex];
+                if (capture.Matched)
+                {
+                    output.append(fmt::format(FMT_COMPILE(L"  {} {} [{}..{})\n"),
+                                              std::wstring_view{ RS_(L"SettingsSearch_RegexGroupLabel") },
+                                              capture.Group,
+                                              capture.Range.Start,
+                                              capture.Range.End()));
+                }
+                else
+                {
+                    output.append(fmt::format(FMT_COMPILE(L"  {} {}: {}\n"),
+                                              std::wstring_view{ RS_(L"SettingsSearch_RegexGroupLabel") },
+                                              capture.Group,
+                                              std::wstring_view{ RS_(L"SettingsSearch_RegexUnmatched") }));
+                }
+            }
+            if (match.Captures.size() > capturesToDisplay)
+            {
+                output.append(RS_(L"SettingsSearch_RegexMoreCaptures"));
+                output.push_back(L'\n');
+            }
+        }
+        if (result.MatchesTruncated || result.CapturesTruncated || result.Matches.size() > matchesToDisplay)
+        {
+            output.append(RS_(L"SettingsSearch_RegexPreviewTruncated"));
+        }
+        SettingsRegexMatchesText().Text(hstring{ output });
+    }
+
+    std::wstring MainPage::_EscapeSettingsRegexLiteral(const std::wstring_view value, const bool commentsMode)
+    {
+        static constexpr std::wstring_view metacharacters{ LR"(\.^$|()[]{}*+?)" };
+        std::wstring escaped;
+        escaped.reserve(value.size() * 2);
+        for (const auto character : value)
+        {
+            if (commentsMode && (std::iswspace(character) || character == L'#'))
+            {
+                escaped.append(fmt::format(FMT_COMPILE(L"\\x{{{:x}}}"), static_cast<uint32_t>(character)));
+                continue;
+            }
+            if (metacharacters.find(character) != std::wstring_view::npos)
+            {
+                escaped.push_back(L'\\');
+            }
+            escaped.push_back(character);
+        }
+        return escaped;
+    }
+
+    std::wstring MainPage::_EscapeSettingsRegexCharacterClass(const std::wstring_view value)
+    {
+        static constexpr std::wstring_view metacharacters{ LR"(\-]^)" };
+        std::wstring escaped;
+        escaped.reserve(value.size() * 2);
+        for (const auto character : value)
+        {
+            if (metacharacters.find(character) != std::wstring_view::npos)
+            {
+                escaped.push_back(L'\\');
+            }
+            escaped.push_back(character);
+        }
+        return escaped;
+    }
+
+    void MainPage::SettingsRegexGuideButton_Click(const IInspectable& sender, const RoutedEventArgs&)
+    {
+        const auto button = sender.as<Button>();
+        const auto tag = unbox_value<hstring>(button.Tag());
+        auto pattern = std::wstring{ SettingsRegexPatternBox().Text() };
+        const auto selectionStart = std::min<size_t>(gsl::narrow<size_t>(std::max(0, SettingsRegexPatternBox().SelectionStart())), pattern.size());
+        const auto selectionLength = std::min<size_t>(gsl::narrow<size_t>(std::max(0, SettingsRegexPatternBox().SelectionLength())), pattern.size() - selectionStart);
+        const auto selected = std::wstring_view{ pattern }.substr(selectionStart, selectionLength);
+        const auto guideValueText = SettingsRegexGuideValueBox().Text();
+        const auto guideValue = std::wstring_view{ guideValueText };
+        const auto source = guideValue.empty() ? selected : guideValue;
+
+        std::wstring fragment;
+        if (tag == L"literal")
+        {
+            fragment = _EscapeSettingsRegexLiteral(source, _SettingsRegexFlags().Comments);
+        }
+        else if (tag == L"class")
+        {
+            fragment = fmt::format(FMT_COMPILE(L"[{}]"), _EscapeSettingsRegexCharacterClass(source));
+        }
+        else if (tag == L"()")
+        {
+            fragment = fmt::format(FMT_COMPILE(L"({})"), source);
+        }
+        else if (tag == L"|" && !source.empty())
+        {
+            fragment = fmt::format(FMT_COMPILE(L"|{}"), _EscapeSettingsRegexLiteral(source, _SettingsRegexFlags().Comments));
+        }
+        else if ((tag == L"?" || tag == L"*" || tag == L"+" || tag == L"{n,m}") && !source.empty())
+        {
+            const auto quantifier = tag == L"{n,m}" ? std::wstring_view{ L"{1,3}" } : std::wstring_view{ tag };
+            fragment = fmt::format(FMT_COMPILE(L"(?:{}){}"), source, quantifier);
+        }
+        else if (tag == L"{n,m}")
+        {
+            fragment = L"{1,3}";
+        }
+        else
+        {
+            fragment = tag;
+        }
+
+        if (pattern.size() - selectionLength + fragment.size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits)
+        {
+            SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexPatternTooLong"));
+            SettingsRegexPatternBox().Focus(FocusState::Programmatic);
+            return;
+        }
+
+        pattern.replace(selectionStart, selectionLength, fragment);
+        SettingsRegexPatternBox().Text(pattern);
+        SettingsRegexPatternBox().SelectionStart(gsl::narrow<int32_t>(selectionStart + fragment.size()));
+        SettingsRegexPatternBox().SelectionLength(0);
+        SettingsRegexPatternBox().Focus(FocusState::Programmatic);
+    }
+
+    void MainPage::SettingsRegexApplyButton_Click(const IInspectable&, const RoutedEventArgs&)
+    {
+        if (!SettingsRegexApplyButton().IsEnabled())
+        {
+            return;
+        }
+
+        _settingsRegexSyncing = true;
+        SettingsRegexModeButton().IsChecked(true);
+        SettingsSearchBox().Text(SettingsRegexPatternBox().Text());
+        _settingsRegexSyncing = false;
+        _SetSettingsRegexMode(true);
+        _StartSettingsSearch();
+        SettingsRegexBuilderFlyout().Hide();
+        SettingsSearchBox().Focus(FocusState::Programmatic);
+    }
+
+    void MainPage::_CopySettingsRegexText(const hstring& value)
+    {
+        winrt::Windows::ApplicationModel::DataTransfer::DataPackage data;
+        data.SetText(value);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(data);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::Flush();
+    }
+
+    void MainPage::SettingsRegexCopyPatternButton_Click(const IInspectable&, const RoutedEventArgs&)
+    {
+        _CopySettingsRegexText(SettingsRegexPatternBox().Text());
+        SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexCopied"));
+    }
+
+    void MainPage::SettingsRegexCopyExportButton_Click(const IInspectable&, const RoutedEventArgs&)
+    {
+        using namespace winrt::Windows::Data::Json;
+        const auto flags = _SettingsRegexFlags();
+
+        JsonObject flagDocument;
+        flagDocument.Insert(L"caseInsensitive", JsonValue::CreateBooleanValue(flags.CaseInsensitive));
+        flagDocument.Insert(L"multiline", JsonValue::CreateBooleanValue(flags.Multiline));
+        flagDocument.Insert(L"dotAll", JsonValue::CreateBooleanValue(flags.DotAll));
+        flagDocument.Insert(L"comments", JsonValue::CreateBooleanValue(flags.Comments));
+
+        JsonObject document;
+        document.Insert(L"engine", JsonValue::CreateStringValue(L"ICU regular expressions (UTF-16)"));
+        document.Insert(L"pattern", JsonValue::CreateStringValue(SettingsRegexPatternBox().Text()));
+        document.Insert(L"flags", flagDocument);
+        document.Insert(L"maxPatternCodeUnits", JsonValue::CreateNumberValue(static_cast<double>(::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits)));
+        document.Insert(L"maxSampleCodeUnits", JsonValue::CreateNumberValue(static_cast<double>(::Microsoft::Terminal::Control::RegexBuilderEngine::MaxSampleCodeUnits)));
+
+        // Sample text is deliberately excluded: export never persists user data.
+        _CopySettingsRegexText(document.Stringify());
+        SettingsRegexStatusText().Text(RS_(L"SettingsSearch_RegexExported"));
     }
 
     void MainPage::SettingsSearchBox_QuerySubmitted(const AutoSuggestBox& /*sender*/, const AutoSuggestBoxQuerySubmittedEventArgs& args)

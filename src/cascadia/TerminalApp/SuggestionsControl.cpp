@@ -27,6 +27,28 @@ namespace winrt::TerminalApp::implementation
     {
         InitializeComponent();
 
+        const auto weakThis{ get_weak() };
+        _regexBuilder().SearchChanged([weakThis](const auto&, const auto&) {
+            if (const auto self{ weakThis.get() })
+            {
+                const auto builder = self->_regexBuilder();
+                const auto pattern = builder.Pattern();
+                if (pattern.empty())
+                {
+                    builder.RegexEnabled(false);
+                }
+
+                if (self->_searchBox().Text() != pattern)
+                {
+                    self->_searchBox().Text(pattern);
+                }
+                else
+                {
+                    self->_filterTextChanged(nullptr, nullptr);
+                }
+            }
+        });
+
         _itemTemplateSelector = Resources().Lookup(winrt::box_value(L"PaletteItemTemplateSelector")).try_as<PaletteItemTemplateSelector>();
         _listItemTemplate = Resources().Lookup(winrt::box_value(L"ListItemTemplate")).try_as<DataTemplate>();
 
@@ -122,11 +144,16 @@ namespace winrt::TerminalApp::implementation
 
         if (_mode == SuggestionsMode::Palette)
         {
+            _regexBuilder().IsEnabled(true);
             _searchBox().Visibility(Visibility::Visible);
             _searchBox().Focus(FocusState::Programmatic);
         }
         else if (_mode == SuggestionsMode::Menu)
         {
+            _regexBuilder().RegexEnabled(false);
+            _regexBuilder().IsEnabled(false);
+            _regexFilterState = RegexFilterState::None;
+            _regexFilterStatus().Visibility(Visibility::Collapsed);
             _searchBox().Visibility(Visibility::Collapsed);
             _filteredActionsView().Focus(FocusState::Programmatic);
         }
@@ -362,6 +389,11 @@ namespace winrt::TerminalApp::implementation
     void SuggestionsControl::_previewKeyDownHandler(const IInspectable& /*sender*/,
                                                     const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e)
     {
+        if (_regexBuilder().ContainsFocus())
+        {
+            return;
+        }
+
         const auto key = e.OriginalKey();
         const auto coreWindow = CoreWindow::GetForCurrentThread();
         const auto ctrlDown = WI_IsFlagSet(coreWindow.GetKeyState(winrt::Windows::System::VirtualKey::Control), CoreVirtualKeyStates::Down);
@@ -507,6 +539,10 @@ namespace winrt::TerminalApp::implementation
     {
         const auto flyout = _searchBox().ContextFlyout();
         if (flyout && flyout.IsOpen())
+        {
+            return;
+        }
+        if (_regexBuilder().FlyoutOpen() || _regexBuilder().ContainsFocus())
         {
             return;
         }
@@ -819,9 +855,19 @@ namespace winrt::TerminalApp::implementation
         // here will ensure that we can check this case appropriately.
         _lastFilterTextWasEmpty = _searchBox().Text().empty();
 
+        const auto synchronizedPattern = _regexBuilder().RegexEnabled() ?
+                                             _searchBox().Text() :
+                                             winrt::hstring{ _getTrimmedInput() };
+        _regexBuilder().Pattern(synchronizedPattern);
+        if (synchronizedPattern.empty())
+        {
+            _regexBuilder().RegexEnabled(false);
+        }
+
         const auto lastSelectedIndex = std::max(0, _filteredActionsView().SelectedIndex()); // SelectedIndex will return -1 for "nothing"
 
         _updateFilteredActions();
+        _setRegexFilterStatus();
 
         if (const auto newSelectedIndex = _filteredActionsView().SelectedIndex();
             newSelectedIndex == -1)
@@ -855,20 +901,58 @@ namespace winrt::TerminalApp::implementation
         }
 
         const auto currentNeedleHasResults{ _filteredActions.Size() > 0 };
+        const auto hasRegexError = _regexFilterState != RegexFilterState::None;
         if (!currentNeedleHasResults)
         {
             PreviewAction.raise(*this, nullptr);
         }
-        _noMatchesText().Visibility(currentNeedleHasResults ? Visibility::Collapsed : Visibility::Visible);
-        if (auto automationPeer{ Automation::Peers::FrameworkElementAutomationPeer::FromElement(_searchBox()) })
+        _noMatchesText().Visibility(currentNeedleHasResults || hasRegexError ? Visibility::Collapsed : Visibility::Visible);
+        if (!hasRegexError)
         {
-            automationPeer.RaiseNotificationEvent(
-                Automation::Peers::AutomationNotificationKind::ActionCompleted,
-                Automation::Peers::AutomationNotificationProcessing::ImportantMostRecent,
-                currentNeedleHasResults ?
-                    winrt::hstring{ RS_fmt(L"SuggestionsControl_MatchesAvailable", _filteredActions.Size()) } :
-                    NoMatchesText(), // what to announce if results were found
-                L"SuggestionsControlResultAnnouncement" /* unique name for this group of notifications */);
+            if (auto automationPeer{ Automation::Peers::FrameworkElementAutomationPeer::FromElement(_searchBox()) })
+            {
+                automationPeer.RaiseNotificationEvent(
+                    Automation::Peers::AutomationNotificationKind::ActionCompleted,
+                    Automation::Peers::AutomationNotificationProcessing::ImportantMostRecent,
+                    currentNeedleHasResults ?
+                        winrt::hstring{ RS_fmt(L"SuggestionsControl_MatchesAvailable", _filteredActions.Size()) } :
+                        NoMatchesText(),
+                    L"SuggestionsControlResultAnnouncement" /* unique name for this group of notifications */);
+            }
+        }
+    }
+
+    void SuggestionsControl::_setRegexFilterStatus()
+    {
+        winrt::hstring message;
+        switch (_regexFilterState)
+        {
+        case RegexFilterState::Invalid:
+            message = RS_(L"RegexFilter_Invalid");
+            break;
+        case RegexFilterState::BudgetExceeded:
+            message = RS_(L"RegexFilter_BudgetExceeded");
+            break;
+        case RegexFilterState::None:
+        default:
+            break;
+        }
+
+        const auto changed = _regexFilterStatus().Text() != message;
+        _regexFilterStatus().Text(message);
+        _regexFilterStatus().Visibility(message.empty() ? Visibility::Collapsed : Visibility::Visible);
+        if (changed && !message.empty())
+        {
+            using namespace winrt::Windows::UI::Xaml::Automation::Peers;
+            auto peer = FrameworkElementAutomationPeer::FromElement(_regexFilterStatus());
+            if (!peer)
+            {
+                peer = FrameworkElementAutomationPeer::CreatePeerForElement(_regexFilterStatus());
+            }
+            if (peer)
+            {
+                peer.RaiseAutomationEvent(AutomationEvents::LiveRegionChanged);
+            }
         }
     }
 
@@ -885,6 +969,7 @@ namespace winrt::TerminalApp::implementation
             // key chords aren't relevant in the suggestions control, so make the palette item with just the command and no keys
             auto actionPaletteItem{ winrt::make<winrt::TerminalApp::implementation::ActionPaletteItem>(action, winrt::hstring{}) };
             auto filteredCommand{ winrt::make<FilteredCommand>(actionPaletteItem) };
+            _attachItemChangedCallback(filteredCommand);
             _allCommands.Append(filteredCommand);
         }
 
@@ -901,6 +986,24 @@ namespace winrt::TerminalApp::implementation
                 _filteredActions.Append(action);
             }
         }
+    }
+
+    void SuggestionsControl::_attachItemChangedCallback(const winrt::TerminalApp::FilteredCommand& command)
+    {
+        const auto weakThis{ get_weak() };
+        winrt::get_self<implementation::FilteredCommand>(command)->SetItemChangedCallback([weakThis]() {
+            if (const auto self{ weakThis.get() };
+                self &&
+                self->Visibility() == Visibility::Visible &&
+                self->_mode == SuggestionsMode::Palette &&
+                self->_regexBuilder().RegexEnabled() &&
+                !self->_searchBox().Text().empty())
+            {
+                // Keep the visible state and accessibility result announcement
+                // synchronized when an item is renamed under an active regex.
+                self->_filterTextChanged(nullptr, nullptr);
+            }
+        });
     }
 
     void SuggestionsControl::_switchToMode()
@@ -938,23 +1041,63 @@ namespace winrt::TerminalApp::implementation
     std::vector<winrt::TerminalApp::FilteredCommand> SuggestionsControl::_collectFilteredActions()
     {
         std::vector<winrt::TerminalApp::FilteredCommand> actions;
+        _regexFilterState = RegexFilterState::None;
 
-        winrt::hstring searchText{ _getTrimmedInput() };
+        const auto useRegex = _regexBuilder().RegexEnabled();
+        const auto searchText = useRegex ?
+                                    _searchBox().Text() :
+                                    winrt::hstring{ _getTrimmedInput() };
 
         auto commandsToFilter = _commandsToFilter();
 
+        if (useRegex && !searchText.empty())
+        {
+            const auto deadline = std::chrono::steady_clock::now() + RegexFilterBudget;
+            const auto validation = _regexBuilder().Evaluate(L"");
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+                _regexFilterState = RegexFilterState::BudgetExceeded;
+            }
+            else if (validation.Status() != Microsoft::Terminal::Control::RegexBuilderValidationStatus::Success)
+            {
+                _regexFilterState = validation.Status() == Microsoft::Terminal::Control::RegexBuilderValidationStatus::RuntimeError ?
+                                        RegexFilterState::BudgetExceeded :
+                                        RegexFilterState::Invalid;
+            }
+            else
+            {
+                for (const auto& action : commandsToFilter)
+                {
+                    const auto result = FilteredCommand::EvaluateRegexFilter(_regexBuilder(), action, deadline);
+                    if (result == FilteredCommand::RegexFilterResult::Match)
+                    {
+                        actions.push_back(action);
+                    }
+                    else if (result == FilteredCommand::RegexFilterResult::Invalid)
+                    {
+                        _regexFilterState = RegexFilterState::Invalid;
+                        actions.clear();
+                        break;
+                    }
+                    else if (result == FilteredCommand::RegexFilterResult::SafetyLimit ||
+                             result == FilteredCommand::RegexFilterResult::BudgetExceeded)
+                    {
+                        _regexFilterState = RegexFilterState::BudgetExceeded;
+                        actions.clear();
+                        break;
+                    }
+                }
+            }
+        }
+        else
         {
             auto pattern = std::make_shared<fzf::matcher::Pattern>(fzf::matcher::ParsePattern(searchText));
 
             for (const auto& action : commandsToFilter)
             {
-                // Update filter for all commands
-                // This will modify the highlighting but will also lead to re-computation of weight (and consequently sorting).
-                // Pay attention that it already updates the highlighting in the UI
                 auto impl = winrt::get_self<implementation::FilteredCommand>(action);
                 impl->UpdateFilter(pattern);
 
-                // if there is active search we skip commands with 0 weight
                 if (searchText.empty() || action.Weight() > 0)
                 {
                     actions.push_back(action);
@@ -991,6 +1134,7 @@ namespace winrt::TerminalApp::implementation
     void SuggestionsControl::_updateFilteredActions()
     {
         auto actions = _collectFilteredActions();
+        _setRegexFilterStatus();
 
         // Make _filteredActions look identical to actions, using only Insert and Remove.
         // This allows WinUI to nicely animate the ListView as it changes.
@@ -1042,6 +1186,7 @@ namespace winrt::TerminalApp::implementation
             const auto action = nameAndCommand.Value();
             auto nestedActionPaletteItem{ winrt::make<winrt::TerminalApp::implementation::ActionPaletteItem>(action, winrt::hstring{}) };
             auto nestedFilteredCommand{ winrt::make<FilteredCommand>(nestedActionPaletteItem) };
+            _attachItemChangedCallback(nestedFilteredCommand);
             _currentNestedCommands.Append(nestedFilteredCommand);
         }
     }
@@ -1156,12 +1301,12 @@ namespace winrt::TerminalApp::implementation
 
         if (_direction == TerminalApp::SuggestionsDirection::TopDown)
         {
-            Controls::Grid::SetRow(_searchBox(), 0);
+            Controls::Grid::SetRow(_searchControls(), 0);
             controlToMoveToTop = _backdrop();
         }
         else // BottomUp
         {
-            Controls::Grid::SetRow(_searchBox(), 4);
+            Controls::Grid::SetRow(_searchControls(), 4);
             controlToMoveToTop = _descriptionsBackdrop();
         }
 

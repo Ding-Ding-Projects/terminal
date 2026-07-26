@@ -289,6 +289,12 @@ namespace winrt::TerminalApp::implementation
 
         Microsoft::Terminal::Settings::Model::CascadiaSettings _settings{ nullptr };
 
+        // The application-wide Material resources are owned by the XAML UI only.
+        // Terminal buffer typography continues to come from each profile's control settings.
+        Windows::UI::ViewManagement::AccessibilitySettings _materialAccessibilitySettings{ nullptr };
+        Windows::UI::ViewManagement::AccessibilitySettings::HighContrastChanged_revoker _materialHighContrastChangedRevoker;
+        std::vector<winrt::hstring> _materialResourceKeys;
+
         Windows::Foundation::Collections::IObservableVector<TerminalApp::Tab> _tabs;
         Windows::Foundation::Collections::IObservableVector<TerminalApp::Tab> _mruTabs;
         static winrt::com_ptr<Tab> _GetTabImpl(const TerminalApp::Tab& tab);
@@ -502,6 +508,11 @@ namespace winrt::TerminalApp::implementation
         void _ShowControlNoticeDialog(const winrt::hstring& title, const winrt::hstring& message);
 
         safe_void_coroutine _LaunchSettings(const Microsoft::Terminal::Settings::Model::SettingsTarget target);
+        void _OpenActivePathInGitHubDesktop(const winrt::hstring& configuredPath);
+        safe_void_coroutine _OpenInGitHubDesktop(winrt::hstring workingDirectory, winrt::hstring configuredPath);
+        void _ShowGitHubDesktopFailure(const winrt::hstring& message);
+        safe_void_coroutine _OpenSettingsInExternalEditor(winrt::hstring executable);
+        void _ShowExternalEditorFailure(const winrt::hstring& message);
 
         void _TabDragStarted(const IInspectable& sender, const IInspectable& eventArgs);
         void _TabDragCompleted(const IInspectable& sender, const IInspectable& eventArgs);
@@ -600,6 +611,8 @@ namespace winrt::TerminalApp::implementation
         void _updateThemeColors();
         void _updateAllTabCloseButtons();
         void _updatePaneResources(const winrt::Windows::UI::Xaml::ElementTheme& requestedTheme);
+        void _EnsureMaterialAppearanceHooks();
+        void _ApplyMaterialAppearance();
 
         safe_void_coroutine _ControlCompletionsChangedHandler(const winrt::Windows::Foundation::IInspectable sender, const winrt::Microsoft::Terminal::Control::CompletionsChangedEventArgs args);
 

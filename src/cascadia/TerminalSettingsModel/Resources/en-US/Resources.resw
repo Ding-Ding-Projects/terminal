@@ -747,6 +747,10 @@
   <data name="OpenCWDCommandKey" xml:space="preserve">
     <value>Open current working directory</value>
   </data>
+  <data name="OpenInGitHubDesktopCommandKey" xml:space="preserve">
+    <value>Open active repository or folder in GitHub Desktop</value>
+    <comment>Opens the active terminal's nearest Git repository, or its current folder, in GitHub Desktop</comment>
+  </data>
   <data name="WorkspacesCommandKey" xml:space="preserve">
     <value>Workspaces...</value>
   </data>

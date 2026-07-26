@@ -10,6 +10,7 @@
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
     inline constexpr std::wstring_view openJsonTag{ L"OpenJson_Nav" };
+    inline constexpr std::wstring_view materialIntegrationTag{ L"MaterialIntegration_Nav" };
     inline constexpr std::wstring_view launchTag{ L"Launch_Nav" };
     inline constexpr std::wstring_view interactionTag{ L"Interaction_Nav" };
     inline constexpr std::wstring_view renderingTag{ L"Rendering_Nav" };
@@ -36,5 +37,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         std::pair{ globalProfileTag, L"\xE81E" }, /* Map Layers */
         std::pair{ addProfileTag, L"\xE710" }, /* Add */
         std::pair{ openJsonTag, L"\xE713" }, /* Settings */
+        std::pair{ materialIntegrationTag, L"\xE943" }, /* Open In New Window */
     };
 }

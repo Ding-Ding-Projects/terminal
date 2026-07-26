@@ -4,6 +4,10 @@
 #include "pch.h"
 #include "SearchBoxControl.h"
 #include "SearchBoxControl.g.cpp"
+#include "RegexBuilderEngine.h"
+
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Data.Json.h>
 
 using namespace winrt;
 using namespace winrt::Windows::UI::Xaml;
@@ -30,8 +34,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _focusableElements.insert(CloseButton());
         _focusableElements.insert(CaseSensitivityButton());
         _focusableElements.insert(RegexButton());
+        _focusableElements.insert(RegexBuilderButton());
         _focusableElements.insert(GoForwardButton());
         _focusableElements.insert(GoBackwardButton());
+
+        RegexBuilderMatches().ItemsSource(_regexBuilderResults);
 
         StatusBox().Width(_GetStatusMaxWidth());
     }
@@ -337,6 +344,21 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 return true;
             }
+
+            // Flyout contents live in a separate visual tree, so they are not in
+            // the small set of controls hosted directly by this user control.
+            // Treat every descendant of the builder root as search UI so that
+            // text input and IME events are never forwarded to the terminal.
+            auto current = focusedElement.try_as<DependencyObject>();
+            const auto builderRoot = RegexBuilderContent();
+            while (current)
+            {
+                if (current == builderRoot)
+                {
+                    return true;
+                }
+                current = Media::VisualTreeHelper::GetParent(current);
+            }
         }
 
         return false;
@@ -419,7 +441,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void SearchBoxControl::TextBoxTextChanged(winrt::Windows::Foundation::IInspectable const& /*sender*/, winrt::Windows::UI::Xaml::RoutedEventArgs const& /*e*/)
     {
-        SearchChanged.raise(Text(), GoForward(), CaseSensitive(), RegularExpression());
+        if (!_applyingRegexBuilder)
+        {
+            SearchChanged.raise(Text(), GoForward(), CaseSensitive(), RegularExpression());
+        }
     }
 
     // Method Description:
@@ -437,6 +462,355 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void SearchBoxControl::RegexButtonClicked(winrt::Windows::Foundation::IInspectable const& /*sender*/, winrt::Windows::UI::Xaml::RoutedEventArgs const& /*e*/)
     {
         SearchChanged.raise(Text(), GoForward(), CaseSensitive(), RegularExpression());
+    }
+
+    void SearchBoxControl::RegexBuilderButtonClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        _updatingRegexBuilder = true;
+
+        auto pattern = std::wstring{ Text() };
+        bool multiline = false;
+        bool dotAll = false;
+        bool comments = false;
+
+        // Patterns applied by this builder carry flags unsupported by the search
+        // event as an ICU inline prefix. Reopening the builder separates them again.
+        if (pattern.size() >= 4 && pattern.starts_with(L"(?"))
+        {
+            const auto close = pattern.find(L')', 2);
+            if (close != std::wstring::npos)
+            {
+                const auto inlineFlags = std::wstring_view{ pattern }.substr(2, close - 2);
+                const auto knownFlags = std::all_of(inlineFlags.begin(), inlineFlags.end(), [](const auto flag) {
+                    return flag == L'm' || flag == L's' || flag == L'x';
+                });
+                if (knownFlags)
+                {
+                    multiline = inlineFlags.find(L'm') != std::wstring_view::npos;
+                    dotAll = inlineFlags.find(L's') != std::wstring_view::npos;
+                    comments = inlineFlags.find(L'x') != std::wstring_view::npos;
+                    pattern.erase(0, close + 1);
+                }
+            }
+        }
+
+        _regexBuilderOpeningPatternTooLong = pattern.size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits;
+        if (_regexBuilderOpeningPatternTooLong)
+        {
+            pattern.resize(::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits);
+        }
+        RegexBuilderPatternBox().Text(pattern);
+        RegexBuilderCaseInsensitive().IsChecked(!CaseSensitive());
+        RegexBuilderMultiline().IsChecked(multiline);
+        RegexBuilderDotAll().IsChecked(dotAll);
+        RegexBuilderComments().IsChecked(comments);
+        _updatingRegexBuilder = false;
+        _EvaluateRegexBuilder();
+    }
+
+    void SearchBoxControl::RegexBuilderInputChanged(const winrt::Windows::Foundation::IInspectable&, const Controls::TextChangedEventArgs&)
+    {
+        if (!_updatingRegexBuilder)
+        {
+            _regexBuilderOpeningPatternTooLong = false;
+            _EvaluateRegexBuilder();
+        }
+    }
+
+    void SearchBoxControl::RegexBuilderFlagChanged(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        if (!_updatingRegexBuilder)
+        {
+            _EvaluateRegexBuilder();
+        }
+    }
+
+    void SearchBoxControl::RegexBuilderAddLiteralClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        _AppendRegexBuilderPattern(_EscapeRegexLiteral(RegexBuilderGuidedValue().Text(), _IsChecked(RegexBuilderComments())));
+    }
+
+    void SearchBoxControl::RegexBuilderAddClassClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        const auto escaped = _EscapeRegexCharacterClass(RegexBuilderGuidedValue().Text());
+        _AppendRegexBuilderPattern(fmt::format(FMT_COMPILE(L"[{}]"), escaped));
+    }
+
+    void SearchBoxControl::RegexBuilderAddStartClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        _AppendRegexBuilderPattern(L"^");
+    }
+
+    void SearchBoxControl::RegexBuilderAddEndClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        _AppendRegexBuilderPattern(L"$");
+    }
+
+    void SearchBoxControl::RegexBuilderAddGroupClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        _AppendRegexBuilderPattern(fmt::format(FMT_COMPILE(L"({})"), RegexBuilderGuidedValue().Text()));
+    }
+
+    void SearchBoxControl::RegexBuilderAddAlternationClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        const auto value = _EscapeRegexLiteral(RegexBuilderGuidedValue().Text(), _IsChecked(RegexBuilderComments()));
+        _AppendRegexBuilderPattern(value.empty() ? L"|" : fmt::format(FMT_COMPILE(L"|{}"), value));
+    }
+
+    void SearchBoxControl::RegexBuilderAddOptionalClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        const auto value = _EscapeRegexLiteral(RegexBuilderGuidedValue().Text(), _IsChecked(RegexBuilderComments()));
+        _AppendRegexBuilderPattern(value.empty() ? L"?" : fmt::format(FMT_COMPILE(L"(?:{})?"), value));
+    }
+
+    void SearchBoxControl::RegexBuilderAddRepeatClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        const auto value = _EscapeRegexLiteral(RegexBuilderGuidedValue().Text(), _IsChecked(RegexBuilderComments()));
+        _AppendRegexBuilderPattern(value.empty() ? L"*" : fmt::format(FMT_COMPILE(L"(?:{})+"), value));
+    }
+
+    void SearchBoxControl::RegexBuilderApplyClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        if (!RegexBuilderApplyButton().IsEnabled() ||
+            RegexBuilderPatternBox().Text().size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits)
+        {
+            return;
+        }
+
+        _applyingRegexBuilder = true;
+        RegexButton().IsChecked(true);
+        CaseSensitivityButton().IsChecked(!_IsChecked(RegexBuilderCaseInsensitive()));
+        TextBox().Text(_RegexBuilderSearchPattern(false));
+        _applyingRegexBuilder = false;
+        SearchChanged.raise(Text(), GoForward(), CaseSensitive(), true);
+        RegexBuilderFlyout().Hide();
+    }
+
+    void SearchBoxControl::RegexBuilderCopyClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        if (!RegexBuilderCopyButton().IsEnabled())
+        {
+            return;
+        }
+        _SetClipboardText(_RegexBuilderSearchPattern(true));
+        RegexBuilderStatus().Text(RS_(L"RegexBuilder_Copied"));
+    }
+
+    void SearchBoxControl::RegexBuilderExportClicked(const winrt::Windows::Foundation::IInspectable&, const RoutedEventArgs&)
+    {
+        if (!RegexBuilderExportButton().IsEnabled())
+        {
+            return;
+        }
+        using namespace winrt::Windows::Data::Json;
+
+        JsonObject flags;
+        flags.Insert(L"caseInsensitive", JsonValue::CreateBooleanValue(_IsChecked(RegexBuilderCaseInsensitive())));
+        flags.Insert(L"multiline", JsonValue::CreateBooleanValue(_IsChecked(RegexBuilderMultiline())));
+        flags.Insert(L"dotAll", JsonValue::CreateBooleanValue(_IsChecked(RegexBuilderDotAll())));
+        flags.Insert(L"comments", JsonValue::CreateBooleanValue(_IsChecked(RegexBuilderComments())));
+
+        JsonObject document;
+        document.Insert(L"engine", JsonValue::CreateStringValue(L"ICU regular expressions (UTF-16)"));
+        document.Insert(L"pattern", JsonValue::CreateStringValue(RegexBuilderPatternBox().Text()));
+        document.Insert(L"flags", flags);
+        document.Insert(L"maxPatternCodeUnits", JsonValue::CreateNumberValue(static_cast<double>(::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits)));
+        document.Insert(L"maxSampleCodeUnits", JsonValue::CreateNumberValue(static_cast<double>(::Microsoft::Terminal::Control::RegexBuilderEngine::MaxSampleCodeUnits)));
+
+        // Deliberately exclude sample text: export never persists terminal data.
+        _SetClipboardText(document.Stringify());
+        RegexBuilderStatus().Text(RS_(L"RegexBuilder_Exported"));
+    }
+
+    void SearchBoxControl::_EvaluateRegexBuilder()
+    {
+        ::Microsoft::Terminal::Control::RegexBuilderFlags flags;
+        flags.CaseInsensitive = _IsChecked(RegexBuilderCaseInsensitive());
+        flags.Multiline = _IsChecked(RegexBuilderMultiline());
+        flags.DotAll = _IsChecked(RegexBuilderDotAll());
+        flags.Comments = _IsChecked(RegexBuilderComments());
+
+        const auto patternText = RegexBuilderPatternBox().Text();
+        const auto sampleText = RegexBuilderSampleBox().Text();
+        const auto pattern = std::wstring_view{ patternText };
+        const auto sample = std::wstring_view{ sampleText };
+        RegexBuilderApplyButton().IsEnabled(false);
+        RegexBuilderCopyButton().IsEnabled(false);
+        RegexBuilderExportButton().IsEnabled(false);
+        if (_regexBuilderOpeningPatternTooLong)
+        {
+            RegexBuilderStatus().Text(RS_(L"RegexBuilder_PatternTooLong"));
+            return;
+        }
+        if (pattern.empty())
+        {
+            RegexBuilderStatus().Text(RS_(L"RegexBuilder_EmptyPattern"));
+            return;
+        }
+        const auto result = ::Microsoft::Terminal::Control::RegexBuilderEngine::Evaluate(pattern, sample, flags);
+        _regexBuilderResults.Clear();
+
+        using Status = ::Microsoft::Terminal::Control::RegexEvaluationStatus;
+        switch (result.Status)
+        {
+        case Status::PatternTooLong:
+            RegexBuilderStatus().Text(RS_(L"RegexBuilder_PatternTooLong"));
+            return;
+        case Status::SampleTooLong:
+            RegexBuilderStatus().Text(RS_(L"RegexBuilder_SampleTooLong"));
+            return;
+        case Status::SyntaxError:
+            RegexBuilderStatus().Text(til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"RegexBuilder_SyntaxError"), winrt::to_hstring(result.IcuErrorName)));
+            return;
+        case Status::RuntimeError:
+            RegexBuilderStatus().Text(til::hstring_format(FMT_COMPILE(L"{} ({})"), RS_(L"RegexBuilder_RuntimeError"), winrt::to_hstring(result.IcuErrorName)));
+            return;
+        case Status::Success:
+        default:
+            break;
+        }
+
+        RegexBuilderApplyButton().IsEnabled(true);
+        RegexBuilderCopyButton().IsEnabled(true);
+        RegexBuilderExportButton().IsEnabled(true);
+        RegexBuilderStatus().Text(til::hstring_format(FMT_COMPILE(L"{}: {}"), RS_(L"RegexBuilder_MatchCount"), result.Matches.size()));
+        for (size_t matchIndex = 0; matchIndex < result.Matches.size(); ++matchIndex)
+        {
+            const auto& match = result.Matches[matchIndex];
+            auto preview = std::wstring{ sample.substr(match.Range.Start, match.Range.Length) };
+            if (preview.size() > 80)
+            {
+                preview.resize(80);
+                preview.append(L"…");
+            }
+            std::replace(preview.begin(), preview.end(), L'\r', L' ');
+            std::replace(preview.begin(), preview.end(), L'\n', L' ');
+
+            _regexBuilderResults.Append(til::hstring_format(
+                FMT_COMPILE(L"#{} [{}..{}): \"{}\""),
+                matchIndex + 1,
+                match.Range.Start,
+                match.Range.End(),
+                preview));
+
+            for (const auto& capture : match.Captures)
+            {
+                if (capture.Matched)
+                {
+                    _regexBuilderResults.Append(til::hstring_format(
+                        FMT_COMPILE(L"  └ group {} [{}..{})"),
+                        capture.Group,
+                        capture.Range.Start,
+                        capture.Range.End()));
+                }
+                else
+                {
+                    _regexBuilderResults.Append(til::hstring_format(FMT_COMPILE(L"  └ group {}: {}"), capture.Group, RS_(L"RegexBuilder_Unmatched")));
+                }
+            }
+        }
+
+        if (result.MatchesTruncated || result.CapturesTruncated)
+        {
+            _regexBuilderResults.Append(RS_(L"RegexBuilder_Truncated"));
+        }
+    }
+
+    void SearchBoxControl::_AppendRegexBuilderPattern(const std::wstring_view fragment)
+    {
+        auto pattern = std::wstring{ RegexBuilderPatternBox().Text() };
+        if (pattern.size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits ||
+            fragment.size() > ::Microsoft::Terminal::Control::RegexBuilderEngine::MaxPatternCodeUnits - pattern.size())
+        {
+            RegexBuilderStatus().Text(RS_(L"RegexBuilder_PatternTooLong"));
+            RegexBuilderPatternBox().Focus(FocusState::Programmatic);
+            return;
+        }
+        pattern.append(fragment);
+        RegexBuilderPatternBox().Text(pattern);
+        RegexBuilderPatternBox().SelectionStart(gsl::narrow<int32_t>(pattern.size()));
+        RegexBuilderPatternBox().Focus(FocusState::Programmatic);
+    }
+
+    winrt::hstring SearchBoxControl::_RegexBuilderSearchPattern(const bool includeCaseFlag)
+    {
+        std::wstring flags;
+        if (includeCaseFlag && _IsChecked(RegexBuilderCaseInsensitive()))
+        {
+            flags.push_back(L'i');
+        }
+        if (_IsChecked(RegexBuilderMultiline()))
+        {
+            flags.push_back(L'm');
+        }
+        if (_IsChecked(RegexBuilderDotAll()))
+        {
+            flags.push_back(L's');
+        }
+        if (_IsChecked(RegexBuilderComments()))
+        {
+            flags.push_back(L'x');
+        }
+
+        if (flags.empty())
+        {
+            return RegexBuilderPatternBox().Text();
+        }
+        return til::hstring_format(FMT_COMPILE(L"(?{}){}"), flags, RegexBuilderPatternBox().Text());
+    }
+
+    std::wstring SearchBoxControl::_EscapeRegexLiteral(const std::wstring_view value, const bool commentsMode)
+    {
+        static constexpr std::wstring_view metacharacters{ LR"(\.^$|()[]{}*+?)" };
+        std::wstring escaped;
+        escaped.reserve(value.size() * 2);
+        for (const auto character : value)
+        {
+            // ICU's comments/free-spacing mode ignores unescaped whitespace and
+            // treats # as the start of a comment. Hex escapes preserve the exact
+            // literal meaning for all whitespace, including newlines.
+            if (commentsMode && (std::iswspace(character) || character == L'#'))
+            {
+                escaped.append(fmt::format(FMT_COMPILE(L"\\x{{{:x}}}"), static_cast<uint32_t>(character)));
+                continue;
+            }
+            if (metacharacters.find(character) != std::wstring_view::npos)
+            {
+                escaped.push_back(L'\\');
+            }
+            escaped.push_back(character);
+        }
+        return escaped;
+    }
+
+    std::wstring SearchBoxControl::_EscapeRegexCharacterClass(const std::wstring_view value)
+    {
+        static constexpr std::wstring_view metacharacters{ LR"(\-]^)" };
+        std::wstring escaped;
+        escaped.reserve(value.size() * 2);
+        for (const auto character : value)
+        {
+            if (metacharacters.find(character) != std::wstring_view::npos)
+            {
+                escaped.push_back(L'\\');
+            }
+            escaped.push_back(character);
+        }
+        return escaped;
+    }
+
+    bool SearchBoxControl::_IsChecked(const Controls::CheckBox& checkBox) noexcept
+    {
+        const auto value = checkBox.IsChecked();
+        return value && value.Value();
+    }
+
+    void SearchBoxControl::_SetClipboardText(const winrt::hstring& text)
+    {
+        winrt::Windows::ApplicationModel::DataTransfer::DataPackage data;
+        data.SetText(text);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(data);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::Flush();
     }
 
     // Method Description:

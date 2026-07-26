@@ -31,6 +31,7 @@
       <Filter>fzf</Filter>
     </ClCompile>
     <ClCompile Include="Toast.cpp" />
+    <ClCompile Include="ExternalToolService.cpp" />
     <ClCompile Include="LanguageProfileNotifier.cpp" />
     <ClCompile Include="TerminalSettingsCache.cpp" />
   </ItemGroup>
@@ -59,6 +60,7 @@
       <Filter>fzf</Filter>
     </ClInclude>
     <ClInclude Include="Toast.h" />
+    <ClInclude Include="ExternalToolService.h" />
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="WindowsPackageManagerFactory.h" />
     <ClInclude Include="TerminalSettingsCache.h" />

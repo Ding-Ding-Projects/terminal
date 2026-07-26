@@ -10,7 +10,12 @@
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                   xmlns:mtu="using:Microsoft.Terminal.UI"
                   xmlns:mux="using:Microsoft.UI.Xaml.Controls"
-                  Background="{ThemeResource TabViewBackground}"
+                  Background="{ThemeResource MaterialToolbarBrush}"
+                  CornerRadius="{ThemeResource MaterialToolbarCornerRadius}"
+                  FontFamily="{ThemeResource MaterialToolbarFontFamily}"
+                  FontSize="{ThemeResource MaterialToolbarFontSize}"
+                  Foreground="{ThemeResource MaterialToolbarForegroundBrush}"
+                  Padding="{ThemeResource MaterialToolbarPadding}"
                   mc:Ignorable="d">
 
     <!--
@@ -50,10 +55,14 @@
                 <Button x:Name="WorkspaceDropdown"
                         x:Uid="WorkspaceDropdown"
                         Margin="4,0,0,4"
-                        Padding="8,0,0,0"
+                        Padding="{ThemeResource MaterialButtonPadding}"
                         VerticalAlignment="Stretch"
-                        Background="Transparent"
+                        Background="{ThemeResource MaterialButtonBrush}"
                         BorderThickness="0"
+                        CornerRadius="{ThemeResource MaterialButtonCornerRadius}"
+                        FontFamily="{ThemeResource MaterialButtonFontFamily}"
+                        FontSize="{ThemeResource MaterialButtonFontSize}"
+                        Foreground="{ThemeResource MaterialButtonForegroundBrush}"
                         Visibility="{x:Bind ShowWorkspacesButton, Mode=OneWay}">
                     <Button.Content>
                         <StackPanel Orientation="Horizontal"

@@ -54,6 +54,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void TextBoxTextChanged(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
         void CaseSensitivityButtonClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
         void RegexButtonClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderButtonClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderInputChanged(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::Controls::TextChangedEventArgs const& e);
+        void RegexBuilderFlagChanged(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddLiteralClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddClassClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddStartClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddEndClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddGroupClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddAlternationClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddOptionalClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderAddRepeatClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderApplyClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderCopyClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
+        void RegexBuilderExportClicked(winrt::Windows::Foundation::IInspectable const& sender, winrt::Windows::UI::Xaml::RoutedEventArgs const& e);
         void SearchBoxPointerPressedHandler(winrt::Windows::Foundation::IInspectable const& /*sender*/, winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const& e);
         void SearchBoxPointerReleasedHandler(winrt::Windows::Foundation::IInspectable const& /*sender*/, winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const& e);
 
@@ -64,11 +78,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     private:
         std::unordered_set<winrt::Windows::Foundation::IInspectable> _focusableElements;
+        winrt::Windows::Foundation::Collections::IObservableVector<winrt::hstring> _regexBuilderResults{ winrt::single_threaded_observable_vector<winrt::hstring>() };
         winrt::Windows::Foundation::Rect _contentClipRect{ 0, 0, 0, 0 };
         double _openAnimationStartPoint = 0;
         winrt::Windows::UI::Xaml::FrameworkElement::Loaded_revoker _initialLoadedRevoker;
         bool _initialized = false;
         std::function<void()> _initializedCallback;
+        bool _updatingRegexBuilder{ false };
+        bool _applyingRegexBuilder{ false };
+        bool _regexBuilderOpeningPatternTooLong{ false };
 
         void _Initialize();
         void _UpdateSizeDependents();
@@ -77,6 +95,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _PlayOpenAnimation();
         void _PlayCloseAnimation();
         bool _AnimationEnabled();
+        void _EvaluateRegexBuilder();
+        void _AppendRegexBuilderPattern(std::wstring_view fragment);
+        winrt::hstring _RegexBuilderSearchPattern(bool includeCaseFlag);
+        static std::wstring _EscapeRegexLiteral(std::wstring_view value, bool commentsMode);
+        static std::wstring _EscapeRegexCharacterClass(std::wstring_view value);
+        static bool _IsChecked(const winrt::Windows::UI::Xaml::Controls::CheckBox& checkBox) noexcept;
+        static void _SetClipboardText(const winrt::hstring& text);
 
         static winrt::hstring _FormatStatus(int32_t totalMatches, int32_t currentMatch, bool isAccessible = false);
         static double _TextWidth(winrt::hstring text, double fontSize);

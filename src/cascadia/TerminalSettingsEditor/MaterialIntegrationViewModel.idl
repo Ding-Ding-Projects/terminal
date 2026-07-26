@@ -1,0 +1,44 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "EnumEntry.idl";
+
+#include "ViewModelHelpers.idl.h"
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    runtimeclass MaterialIntegrationViewModel : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        MaterialIntegrationViewModel(Microsoft.Terminal.Settings.Model.GlobalAppSettings globalSettings);
+
+        IInspectable CurrentInterfaceLanguageMode;
+        Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> InterfaceLanguageModeList { get; };
+
+        IInspectable CurrentInterfaceDensity;
+        Windows.Foundation.Collections.IObservableVector<Microsoft.Terminal.Settings.Editor.EnumEntry> InterfaceDensityList { get; };
+
+        Int32 EnglishFunnyLevel;
+        Int32 CantoneseFunnyLevel;
+        String InterfaceAccentColor;
+        String InterfaceFontFace;
+        Double InterfaceFontSizeScale;
+        Int32 InterfaceFontWeight;
+        Double InterfaceCornerRadius;
+        Double InterfaceSpacingScale;
+        Windows.Foundation.Collections.IObservableVector<String> InterfaceFontList { get; };
+        String InterfaceElementOverrides;
+        String ExternalEditorPath;
+        String GitHubDesktopPath;
+        Int32 VersionHistoryRetention;
+        Int32 NotificationHistoryLimit;
+
+        String PreviewPrimaryText { get; };
+        String PreviewSecondaryText { get; };
+        Boolean ShowPreviewSecondaryText { get; };
+        Windows.UI.Xaml.Visibility PreviewSecondaryVisibility { get; };
+
+        void ResetAppearance();
+        void ResetElementOverrides();
+        void SynchronizeLanguageMode();
+    }
+}

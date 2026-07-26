@@ -243,5 +243,45 @@
                            Text="" />
             </mux:TeachingTip.Content>
         </mux:TeachingTip>
+        <mux:TeachingTip x:Name="GitHubDesktopFailureToast"
+                         x:Uid="GitHubDesktopFailureToast"
+                         x:Load="False"
+                         IsLightDismissEnabled="True"
+                         PreferredPlacement="BottomRight"
+                         ShouldConstrainToRootBounds="True"
+                         Target="{Binding ElementName=Root}">
+            <mux:TeachingTip.Content>
+                <Border Padding="{ThemeResource MaterialNotificationPadding}"
+                        Background="{ThemeResource MaterialNotificationBrush}"
+                        CornerRadius="{ThemeResource MaterialNotificationCornerRadius}">
+                    <TextBlock x:Name="GitHubDesktopFailureMessage"
+                               MaxWidth="420"
+                               FontFamily="{ThemeResource MaterialNotificationFontFamily}"
+                               FontSize="{ThemeResource MaterialNotificationFontSize}"
+                               Foreground="{ThemeResource MaterialNotificationForegroundBrush}"
+                               TextWrapping="Wrap" />
+                </Border>
+            </mux:TeachingTip.Content>
+        </mux:TeachingTip>
+        <mux:TeachingTip x:Name="ExternalEditorFailureToast"
+                         x:Uid="ExternalEditorFailureToast"
+                         x:Load="False"
+                         IsLightDismissEnabled="True"
+                         PreferredPlacement="BottomRight"
+                         ShouldConstrainToRootBounds="True"
+                         Target="{Binding ElementName=Root}">
+            <mux:TeachingTip.Content>
+                <Border Padding="{ThemeResource MaterialNotificationPadding}"
+                        Background="{ThemeResource MaterialNotificationBrush}"
+                        CornerRadius="{ThemeResource MaterialNotificationCornerRadius}">
+                    <TextBlock x:Name="ExternalEditorFailureMessage"
+                               MaxWidth="420"
+                               FontFamily="{ThemeResource MaterialNotificationFontFamily}"
+                               FontSize="{ThemeResource MaterialNotificationFontSize}"
+                               Foreground="{ThemeResource MaterialNotificationForegroundBrush}"
+                               TextWrapping="Wrap" />
+                </Border>
+            </mux:TeachingTip.Content>
+        </mux:TeachingTip>
     </Grid>
 </Page>

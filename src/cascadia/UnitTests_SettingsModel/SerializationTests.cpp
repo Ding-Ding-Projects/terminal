@@ -3,6 +3,8 @@
 
 #include "pch.h"
 
+#include <limits>
+
 #include "../TerminalSettingsModel/ColorScheme.h"
 #include "../TerminalSettingsModel/CascadiaSettings.h"
 #include "../TerminalSettingsModel/resource.h"
@@ -37,6 +39,9 @@ namespace SettingsModelUnitTests
         TEST_CLASS(SerializationTests);
 
         TEST_METHOD(GlobalSettings);
+        TEST_METHOD(MaterialIntegrationSettings);
+        TEST_METHOD(MaterialIntegrationSettingsBoundaries);
+        TEST_METHOD(MaterialIntegrationSettingsNormalization);
         TEST_METHOD(Profile);
         TEST_METHOD(ColorScheme);
         TEST_METHOD(Actions);
@@ -149,6 +154,163 @@ namespace SettingsModelUnitTests
 
         RoundtripTest<implementation::GlobalAppSettings>(globalsString);
         RoundtripTest<implementation::GlobalAppSettings>(smallGlobalsString);
+    }
+
+    void SerializationTests::MaterialIntegrationSettings()
+    {
+        static constexpr std::string_view materialSettings{ R"(
+            {
+                "interface.languageMode": "bilingual",
+                "interface.funnyLevel.english": 2,
+                "interface.funnyLevel.cantonese": 5,
+                "interface.density": "compact",
+                "interface.accentColor": "#6750A4",
+                "interface.font.face": "Cascadia Code",
+                "interface.font.sizeScale": 1.15,
+                "interface.font.weight": 600,
+                "interface.cornerRadius": 24,
+                "interface.spacingScale": 0.9,
+                "interface.elementOverrides": "{\"Toolbar\":{\"radius\":16}}",
+                "integration.externalEditorPath": "C:\\Tools\\Editor.exe",
+                "integration.githubDesktopPath": "C:\\Tools\\GitHubDesktop.exe",
+                "history.retention": 75,
+                "notifications.historyLimit": 150,
+                "actions": [],
+                "keybindings": []
+            })" };
+
+        RoundtripTest<implementation::GlobalAppSettings>(materialSettings);
+
+        const auto json{ VerifyParseSucceeded(materialSettings) };
+        const auto settings{ implementation::GlobalAppSettings::FromJson(json) };
+        VERIFY_ARE_EQUAL(InterfaceLanguageMode::Bilingual, settings->InterfaceLanguageMode());
+        VERIFY_ARE_EQUAL(InterfaceDensity::Compact, settings->InterfaceDensity());
+        VERIFY_ARE_EQUAL(2, settings->EnglishFunnyLevel());
+        VERIFY_ARE_EQUAL(5, settings->CantoneseFunnyLevel());
+        VERIFY_ARE_EQUAL(L"#6750A4", settings->InterfaceAccentColor());
+        VERIFY_ARE_EQUAL(L"Cascadia Code", settings->InterfaceFontFace());
+        VERIFY_ARE_EQUAL(600, settings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(75, settings->VersionHistoryRetention());
+        VERIFY_ARE_EQUAL(150, settings->NotificationHistoryLimit());
+    }
+
+    void SerializationTests::MaterialIntegrationSettingsBoundaries()
+    {
+        Json::Value minimums{ Json::ValueType::objectValue };
+        minimums["interface.funnyLevel.english"] = 1;
+        minimums["interface.funnyLevel.cantonese"] = 1;
+        minimums["interface.font.sizeScale"] = 0.8;
+        minimums["interface.font.weight"] = 100;
+        minimums["interface.cornerRadius"] = 0.0;
+        minimums["interface.spacingScale"] = 0.75;
+        minimums["history.retention"] = 1;
+        minimums["notifications.historyLimit"] = 1;
+        minimums["interface.elementOverrides"] = std::string(16 * 1024, 'x');
+
+        const auto minimumSettings{ implementation::GlobalAppSettings::FromJson(minimums) };
+        VERIFY_ARE_EQUAL(1, minimumSettings->EnglishFunnyLevel());
+        VERIFY_ARE_EQUAL(1, minimumSettings->CantoneseFunnyLevel());
+        VERIFY_ARE_EQUAL(0.8, minimumSettings->InterfaceFontSizeScale());
+        VERIFY_ARE_EQUAL(100, minimumSettings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(0.0, minimumSettings->InterfaceCornerRadius());
+        VERIFY_ARE_EQUAL(0.75, minimumSettings->InterfaceSpacingScale());
+        VERIFY_ARE_EQUAL(1, minimumSettings->VersionHistoryRetention());
+        VERIFY_ARE_EQUAL(1, minimumSettings->NotificationHistoryLimit());
+        VERIFY_ARE_EQUAL(static_cast<uint32_t>(16 * 1024),
+                         minimumSettings->InterfaceElementOverrides().size());
+
+        Json::Value maximums{ Json::ValueType::objectValue };
+        maximums["interface.funnyLevel.english"] = 5;
+        maximums["interface.funnyLevel.cantonese"] = 5;
+        maximums["interface.font.sizeScale"] = 1.5;
+        maximums["interface.font.weight"] = 900;
+        maximums["interface.cornerRadius"] = 32.0;
+        maximums["interface.spacingScale"] = 1.5;
+        maximums["history.retention"] = 500;
+        maximums["notifications.historyLimit"] = 500;
+
+        const auto maximumSettings{ implementation::GlobalAppSettings::FromJson(maximums) };
+        VERIFY_ARE_EQUAL(5, maximumSettings->EnglishFunnyLevel());
+        VERIFY_ARE_EQUAL(5, maximumSettings->CantoneseFunnyLevel());
+        VERIFY_ARE_EQUAL(1.5, maximumSettings->InterfaceFontSizeScale());
+        VERIFY_ARE_EQUAL(900, maximumSettings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(32.0, maximumSettings->InterfaceCornerRadius());
+        VERIFY_ARE_EQUAL(1.5, maximumSettings->InterfaceSpacingScale());
+        VERIFY_ARE_EQUAL(500, maximumSettings->VersionHistoryRetention());
+        VERIFY_ARE_EQUAL(500, maximumSettings->NotificationHistoryLimit());
+
+        const auto serialized{ maximumSettings->ToJson() };
+        VERIFY_ARE_EQUAL(5, serialized["interface.funnyLevel.english"].asInt());
+        VERIFY_ARE_EQUAL(900, serialized["interface.font.weight"].asInt());
+        VERIFY_ARE_EQUAL(500, serialized["history.retention"].asInt());
+    }
+
+    void SerializationTests::MaterialIntegrationSettingsNormalization()
+    {
+        Json::Value belowMinimum{ Json::ValueType::objectValue };
+        belowMinimum["interface.funnyLevel.english"] = -10;
+        belowMinimum["interface.funnyLevel.cantonese"] = 0;
+        belowMinimum["interface.font.sizeScale"] = 0.25;
+        belowMinimum["interface.font.weight"] = 149;
+        belowMinimum["interface.cornerRadius"] = -10.0;
+        belowMinimum["interface.spacingScale"] = 0.25;
+        belowMinimum["history.retention"] = 0;
+        belowMinimum["notifications.historyLimit"] = -1;
+        belowMinimum["interface.elementOverrides"] = std::string((16 * 1024) + 1, 'x');
+
+        const auto lowSettings{ implementation::GlobalAppSettings::FromJson(belowMinimum) };
+        VERIFY_ARE_EQUAL(1, lowSettings->EnglishFunnyLevel());
+        VERIFY_ARE_EQUAL(1, lowSettings->CantoneseFunnyLevel());
+        VERIFY_ARE_EQUAL(0.8, lowSettings->InterfaceFontSizeScale());
+        VERIFY_ARE_EQUAL(100, lowSettings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(0.0, lowSettings->InterfaceCornerRadius());
+        VERIFY_ARE_EQUAL(0.75, lowSettings->InterfaceSpacingScale());
+        VERIFY_ARE_EQUAL(1, lowSettings->VersionHistoryRetention());
+        VERIFY_ARE_EQUAL(1, lowSettings->NotificationHistoryLimit());
+        VERIFY_ARE_EQUAL(static_cast<uint32_t>(16 * 1024),
+                         lowSettings->InterfaceElementOverrides().size());
+
+        Json::Value aboveMaximum{ Json::ValueType::objectValue };
+        aboveMaximum["interface.funnyLevel.english"] = 6;
+        aboveMaximum["interface.funnyLevel.cantonese"] = 100;
+        aboveMaximum["interface.font.sizeScale"] = 2.0;
+        aboveMaximum["interface.font.weight"] = 951;
+        aboveMaximum["interface.cornerRadius"] = 48.0;
+        aboveMaximum["interface.spacingScale"] = 2.0;
+        aboveMaximum["history.retention"] = 501;
+        aboveMaximum["notifications.historyLimit"] = 1000;
+
+        const auto highSettings{ implementation::GlobalAppSettings::FromJson(aboveMaximum) };
+        VERIFY_ARE_EQUAL(5, highSettings->EnglishFunnyLevel());
+        VERIFY_ARE_EQUAL(5, highSettings->CantoneseFunnyLevel());
+        VERIFY_ARE_EQUAL(1.5, highSettings->InterfaceFontSizeScale());
+        VERIFY_ARE_EQUAL(900, highSettings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(32.0, highSettings->InterfaceCornerRadius());
+        VERIFY_ARE_EQUAL(1.5, highSettings->InterfaceSpacingScale());
+        VERIFY_ARE_EQUAL(500, highSettings->VersionHistoryRetention());
+        VERIFY_ARE_EQUAL(500, highSettings->NotificationHistoryLimit());
+
+        Json::Value steppedWeight{ Json::ValueType::objectValue };
+        steppedWeight["interface.font.weight"] = 650;
+        highSettings->LayerJson(steppedWeight, OriginTag::User);
+        VERIFY_ARE_EQUAL(700, highSettings->InterfaceFontWeight());
+        VERIFY_ARE_EQUAL(700, highSettings->ToJson()["interface.font.weight"].asInt());
+
+        Json::Value splitSurrogate{ Json::ValueType::objectValue };
+        splitSurrogate["interface.elementOverrides"] =
+            std::string((16 * 1024) - 1, 'x') + "\xF0\x9F\x98\x80";
+        const auto surrogateSettings{ implementation::GlobalAppSettings::FromJson(splitSurrogate) };
+        VERIFY_ARE_EQUAL(static_cast<uint32_t>((16 * 1024) - 1),
+                         surrogateSettings->InterfaceElementOverrides().size());
+
+        Json::Value nonFinite{ Json::ValueType::objectValue };
+        nonFinite["interface.font.sizeScale"] = std::numeric_limits<double>::infinity();
+        nonFinite["interface.cornerRadius"] = std::numeric_limits<double>::quiet_NaN();
+        nonFinite["interface.spacingScale"] = -std::numeric_limits<double>::infinity();
+        const auto finiteSettings{ implementation::GlobalAppSettings::FromJson(nonFinite) };
+        VERIFY_ARE_EQUAL(1.0, finiteSettings->InterfaceFontSizeScale());
+        VERIFY_ARE_EQUAL(20.0, finiteSettings->InterfaceCornerRadius());
+        VERIFY_ARE_EQUAL(1.0, finiteSettings->InterfaceSpacingScale());
     }
 
     void SerializationTests::Profile()

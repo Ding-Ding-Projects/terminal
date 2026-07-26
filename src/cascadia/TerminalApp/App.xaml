@@ -69,6 +69,47 @@
                     <!--  Shadow that can be used by any control.  -->
                     <ThemeShadow x:Name="SharedShadow" />
 
+                    <!--
+                        Runtime defaults for the per-element Material appearance
+                        editor. TerminalPage replaces these resources after
+                        settings load; keeping typed defaults here makes every
+                        consuming XAML surface safe during initial construction.
+                    -->
+                    <StaticResource x:Key="MaterialToolbarFontFamily" ResourceKey="ContentControlThemeFontFamily" />
+                    <StaticResource x:Key="MaterialToolbarFontSize" ResourceKey="ControlContentThemeFontSize" />
+                    <Thickness x:Key="MaterialToolbarPadding">0</Thickness>
+                    <StaticResource x:Key="MaterialToolbarCornerRadius" ResourceKey="ControlCornerRadius" />
+                    <StaticResource x:Key="MaterialToolbarBrush" ResourceKey="MaterialFallbackToolbarBrush" />
+                    <StaticResource x:Key="MaterialToolbarForegroundBrush" ResourceKey="MaterialFallbackToolbarForegroundBrush" />
+
+                    <StaticResource x:Key="MaterialSurfaceFontFamily" ResourceKey="ContentControlThemeFontFamily" />
+                    <StaticResource x:Key="MaterialSurfaceFontSize" ResourceKey="ControlContentThemeFontSize" />
+                    <Thickness x:Key="MaterialSurfacePadding">0,8,0,0</Thickness>
+                    <StaticResource x:Key="MaterialSurfaceCornerRadius" ResourceKey="OverlayCornerRadius" />
+                    <StaticResource x:Key="MaterialSurfaceBrush" ResourceKey="MaterialFallbackSurfaceBrush" />
+                    <StaticResource x:Key="MaterialSurfaceForegroundBrush" ResourceKey="MaterialFallbackSurfaceForegroundBrush" />
+
+                    <StaticResource x:Key="MaterialButtonFontFamily" ResourceKey="ContentControlThemeFontFamily" />
+                    <StaticResource x:Key="MaterialButtonFontSize" ResourceKey="ControlContentThemeFontSize" />
+                    <StaticResource x:Key="MaterialButtonPadding" ResourceKey="ButtonPadding" />
+                    <StaticResource x:Key="MaterialButtonCornerRadius" ResourceKey="ControlCornerRadius" />
+                    <StaticResource x:Key="MaterialButtonBrush" ResourceKey="MaterialFallbackButtonBrush" />
+                    <StaticResource x:Key="MaterialButtonForegroundBrush" ResourceKey="MaterialFallbackButtonForegroundBrush" />
+
+                    <StaticResource x:Key="MaterialSearchFontFamily" ResourceKey="TextControlThemeFontFamily" />
+                    <StaticResource x:Key="MaterialSearchFontSize" ResourceKey="TextControlThemeFontSize" />
+                    <StaticResource x:Key="MaterialSearchPadding" ResourceKey="TextControlThemePadding" />
+                    <StaticResource x:Key="MaterialSearchCornerRadius" ResourceKey="ControlCornerRadius" />
+                    <StaticResource x:Key="MaterialSearchBrush" ResourceKey="MaterialFallbackSearchBrush" />
+                    <StaticResource x:Key="MaterialSearchForegroundBrush" ResourceKey="MaterialFallbackSearchForegroundBrush" />
+
+                    <StaticResource x:Key="MaterialNotificationFontFamily" ResourceKey="ContentControlThemeFontFamily" />
+                    <StaticResource x:Key="MaterialNotificationFontSize" ResourceKey="ControlContentThemeFontSize" />
+                    <Thickness x:Key="MaterialNotificationPadding">16,10</Thickness>
+                    <StaticResource x:Key="MaterialNotificationCornerRadius" ResourceKey="OverlayCornerRadius" />
+                    <StaticResource x:Key="MaterialNotificationBrush" ResourceKey="MaterialFallbackNotificationBrush" />
+                    <StaticResource x:Key="MaterialNotificationForegroundBrush" ResourceKey="MaterialFallbackNotificationForegroundBrush" />
+
                     <!--  Colored button which changes on hover/press  -->
                     <Style x:Key="ColorButtonStyle"
                            TargetType="Button">
@@ -188,6 +229,17 @@
                             <SolidColorBrush x:Key="TabViewBackground"
                                              Color="#2e2e2e" />
 
+                            <StaticResource x:Key="MaterialFallbackToolbarBrush" ResourceKey="TabViewBackground" />
+                            <SolidColorBrush x:Key="MaterialFallbackToolbarForegroundBrush" Color="#FFF5F5F5" />
+                            <SolidColorBrush x:Key="MaterialFallbackSurfaceBrush" Color="#FF2B2930" />
+                            <SolidColorBrush x:Key="MaterialFallbackSurfaceForegroundBrush" Color="#FFF5EFF7" />
+                            <SolidColorBrush x:Key="MaterialFallbackButtonBrush" Color="#FF45424A" />
+                            <SolidColorBrush x:Key="MaterialFallbackButtonForegroundBrush" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="MaterialFallbackSearchBrush" Color="#FF242228" />
+                            <SolidColorBrush x:Key="MaterialFallbackSearchForegroundBrush" Color="#FFF5EFF7" />
+                            <SolidColorBrush x:Key="MaterialFallbackNotificationBrush" Color="#FF2B2930" />
+                            <SolidColorBrush x:Key="MaterialFallbackNotificationForegroundBrush" Color="#FFF5EFF7" />
+
                             <StaticResource x:Key="UnfocusedBorderBrush"
                                             ResourceKey="TabViewBackground" />
 
@@ -206,6 +258,17 @@
                             -->
                             <SolidColorBrush x:Key="TabViewBackground"
                                              Color="#e8e8e8" />
+
+                            <StaticResource x:Key="MaterialFallbackToolbarBrush" ResourceKey="TabViewBackground" />
+                            <SolidColorBrush x:Key="MaterialFallbackToolbarForegroundBrush" Color="#FF1B1B1F" />
+                            <SolidColorBrush x:Key="MaterialFallbackSurfaceBrush" Color="#FFF3EDF7" />
+                            <SolidColorBrush x:Key="MaterialFallbackSurfaceForegroundBrush" Color="#FF1D1B20" />
+                            <SolidColorBrush x:Key="MaterialFallbackButtonBrush" Color="#FFE7E0EC" />
+                            <SolidColorBrush x:Key="MaterialFallbackButtonForegroundBrush" Color="#FF1D1B20" />
+                            <SolidColorBrush x:Key="MaterialFallbackSearchBrush" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="MaterialFallbackSearchForegroundBrush" Color="#FF1D1B20" />
+                            <SolidColorBrush x:Key="MaterialFallbackNotificationBrush" Color="#FFF3EDF7" />
+                            <SolidColorBrush x:Key="MaterialFallbackNotificationForegroundBrush" Color="#FF1D1B20" />
 
                             <StaticResource x:Key="UnfocusedBorderBrush"
                                             ResourceKey="TabViewBackground" />
@@ -232,6 +295,17 @@
                             -->
                             <StaticResource x:Key="TabViewBackground"
                                             ResourceKey="SystemColorButtonFaceColorBrush" />
+
+                            <StaticResource x:Key="MaterialFallbackToolbarBrush" ResourceKey="SystemColorButtonFaceColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackToolbarForegroundBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackSurfaceBrush" ResourceKey="SystemControlBackgroundBaseLowBrush" />
+                            <StaticResource x:Key="MaterialFallbackSurfaceForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackButtonBrush" ResourceKey="SystemColorButtonFaceColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackButtonForegroundBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackSearchBrush" ResourceKey="SystemControlBackgroundBaseLowBrush" />
+                            <StaticResource x:Key="MaterialFallbackSearchForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                            <StaticResource x:Key="MaterialFallbackNotificationBrush" ResourceKey="SystemControlBackgroundBaseLowBrush" />
+                            <StaticResource x:Key="MaterialFallbackNotificationForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
 
                             <StaticResource x:Key="SettingsUiTabBrush"
                                             ResourceKey="SystemControlBackgroundBaseLowBrush" />

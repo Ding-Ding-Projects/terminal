@@ -175,6 +175,7 @@
     </ClInclude>
     <ClInclude Include="Toast.h" />
     <ClInclude Include="DesktopNotification.h" />
+    <ClInclude Include="ExternalToolService.h" />
     <ClInclude Include="TerminalSettingsCache.h" />
     <ClInclude Include="SuggestionsControl.h">
       <DependentUpon>SuggestionsControl.xaml</DependentUpon>
@@ -289,6 +290,7 @@
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
     <ClCompile Include="Toast.cpp" />
     <ClCompile Include="DesktopNotification.cpp" />
+    <ClCompile Include="ExternalToolService.cpp" />
     <ClCompile Include="TerminalSettingsCache.cpp" />
     <ClCompile Include="SuggestionsControl.cpp">
       <DependentUpon>SuggestionsControl.xaml</DependentUpon>

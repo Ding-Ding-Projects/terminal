@@ -108,6 +108,305 @@
                             QuerySubmitted="SettingsSearchBox_QuerySubmitted"
                             SuggestionChosen="SettingsSearchBox_SuggestionChosen"
                             TextChanged="SettingsSearchBox_TextChanged">
+                <AutoSuggestBox.Header>
+                    <Grid RowSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock x:Name="SettingsSearchModeText"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+
+                        <ToggleButton x:Name="SettingsRegexModeButton"
+                                      Grid.Column="1"
+                                      x:Uid="SettingsSearch_RegexMode"
+                                      MinWidth="44"
+                                      MinHeight="44"
+                                      Margin="4,0,0,0"
+                                      Checked="SettingsRegexModeButton_Checked"
+                                      Unchecked="SettingsRegexModeButton_Unchecked">
+                            <TextBlock Text=".*" />
+                        </ToggleButton>
+
+                        <Button x:Name="SettingsRegexBuilderButton"
+                                Grid.Column="2"
+                                x:Uid="SettingsSearch_RegexBuilder"
+                                MinHeight="44"
+                                Margin="4,0,0,0">
+                            <Button.Flyout>
+                                <Flyout x:Name="SettingsRegexBuilderFlyout"
+                                        Opening="SettingsRegexBuilderFlyout_Opening">
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter">
+                                            <Setter Property="MinWidth" Value="0" />
+                                            <Setter Property="MaxWidth" Value="520" />
+                                            <Setter Property="Padding" Value="16" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+
+                                    <ScrollViewer MaxHeight="640"
+                                                  HorizontalScrollBarVisibility="Auto"
+                                                  HorizontalScrollMode="Auto"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  VerticalScrollMode="Auto"
+                                                  ZoomMode="Disabled">
+                                        <Grid x:Name="SettingsRegexBuilderContent"
+                                              MinWidth="260"
+                                              MaxWidth="480"
+                                              RowSpacing="12">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock x:Uid="SettingsSearch_RegexBuilderTitle"
+                                                       Style="{StaticResource SubtitleTextBlockStyle}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Grid.Row="1"
+                                                       x:Uid="SettingsSearch_RegexDialect"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                       TextWrapping="Wrap" />
+
+                                            <TextBox x:Name="SettingsRegexPatternBox"
+                                                     Grid.Row="2"
+                                                     x:Uid="SettingsSearch_RegexPattern"
+                                                     AcceptsReturn="True"
+                                                     IsSpellCheckEnabled="False"
+                                                     MaxLength="4096"
+                                                     MinHeight="72"
+                                                     TextChanged="SettingsRegexPatternBox_TextChanged"
+                                                     TextWrapping="Wrap" />
+
+                                            <TextBox x:Name="SettingsRegexGuideValueBox"
+                                                     Grid.Row="3"
+                                                     x:Uid="SettingsSearch_RegexGuideValue"
+                                                     IsSpellCheckEnabled="False"
+                                                     MaxLength="1024" />
+
+                                            <Grid Grid.Row="4"
+                                                  ColumnSpacing="4"
+                                                  RowSpacing="4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Button x:Uid="SettingsSearch_RegexGuideLiteral"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="literal">
+                                                    <TextBlock Text="abc" />
+                                                </Button>
+                                                <Button Grid.Column="1"
+                                                        x:Uid="SettingsSearch_RegexGuideClass"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="class">
+                                                    <TextBlock Text="[ ]" />
+                                                </Button>
+                                                <Button Grid.Column="2"
+                                                        x:Uid="SettingsSearch_RegexGuideStart"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="^">
+                                                    <TextBlock Text="^" />
+                                                </Button>
+                                                <Button Grid.Column="3"
+                                                        x:Uid="SettingsSearch_RegexGuideEnd"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="$">
+                                                    <TextBlock Text="$" />
+                                                </Button>
+                                                <Button Grid.Column="4"
+                                                        x:Uid="SettingsSearch_RegexGuideGroup"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="()">
+                                                    <TextBlock Text="( )" />
+                                                </Button>
+                                                <Button Grid.Row="1"
+                                                        x:Uid="SettingsSearch_RegexGuideAlternate"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="|">
+                                                    <TextBlock Text="|" />
+                                                </Button>
+                                                <Button Grid.Row="1"
+                                                        Grid.Column="1"
+                                                        x:Uid="SettingsSearch_RegexGuideOptional"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="?">
+                                                    <TextBlock Text="?" />
+                                                </Button>
+                                                <Button Grid.Row="1"
+                                                        Grid.Column="2"
+                                                        x:Uid="SettingsSearch_RegexGuideZeroMore"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="*">
+                                                    <TextBlock Text="*" />
+                                                </Button>
+                                                <Button Grid.Row="1"
+                                                        Grid.Column="3"
+                                                        x:Uid="SettingsSearch_RegexGuideOneMore"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="+">
+                                                    <TextBlock Text="+" />
+                                                </Button>
+                                                <Button Grid.Row="1"
+                                                        Grid.Column="4"
+                                                        x:Uid="SettingsSearch_RegexGuideRange"
+                                                        MinWidth="44"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexGuideButton_Click"
+                                                        Tag="{}{n,m}">
+                                                    <TextBlock Text="{}{n,m}" />
+                                                </Button>
+                                            </Grid>
+
+                                            <StackPanel Grid.Row="5"
+                                                        Spacing="4">
+                                                <TextBlock x:Uid="SettingsSearch_RegexFlagsHeader"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap" />
+                                                <CheckBox x:Name="SettingsRegexCaseInsensitive"
+                                                          x:Uid="SettingsSearch_RegexFlagCase"
+                                                          MinHeight="44"
+                                                          Checked="SettingsRegexBuilderOptionChanged"
+                                                          Unchecked="SettingsRegexBuilderOptionChanged" />
+                                                <CheckBox x:Name="SettingsRegexMultiline"
+                                                          x:Uid="SettingsSearch_RegexFlagMultiline"
+                                                          MinHeight="44"
+                                                          Checked="SettingsRegexBuilderOptionChanged"
+                                                          Unchecked="SettingsRegexBuilderOptionChanged" />
+                                                <CheckBox x:Name="SettingsRegexDotAll"
+                                                          x:Uid="SettingsSearch_RegexFlagDotAll"
+                                                          MinHeight="44"
+                                                          Checked="SettingsRegexBuilderOptionChanged"
+                                                          Unchecked="SettingsRegexBuilderOptionChanged" />
+                                                <CheckBox x:Name="SettingsRegexComments"
+                                                          x:Uid="SettingsSearch_RegexFlagComments"
+                                                          MinHeight="44"
+                                                          Checked="SettingsRegexBuilderOptionChanged"
+                                                          Unchecked="SettingsRegexBuilderOptionChanged" />
+                                            </StackPanel>
+
+                                            <TextBox x:Name="SettingsRegexSampleBox"
+                                                     Grid.Row="6"
+                                                     x:Uid="SettingsSearch_RegexSample"
+                                                     AcceptsReturn="True"
+                                                     IsSpellCheckEnabled="False"
+                                                     MaxLength="65536"
+                                                     MinHeight="96"
+                                                     TextChanged="SettingsRegexSampleBox_TextChanged"
+                                                     TextWrapping="Wrap" />
+
+                                            <TextBlock x:Name="SettingsRegexStatusText"
+                                                       Grid.Row="7"
+                                                       AutomationProperties.LiveSetting="Polite"
+                                                       TextWrapping="Wrap" />
+
+                                            <TextBlock Grid.Row="8"
+                                                       x:Uid="SettingsSearch_RegexMatchesHeader"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+
+                                            <ScrollViewer Grid.Row="9"
+                                                          MaxHeight="144"
+                                                          HorizontalScrollBarVisibility="Auto"
+                                                          HorizontalScrollMode="Auto"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          VerticalScrollMode="Auto"
+                                                          ZoomMode="Disabled">
+                                                <TextBlock x:Name="SettingsRegexMatchesText"
+                                                           AutomationProperties.LiveSetting="Polite"
+                                                           FontFamily="Cascadia Mono, Consolas"
+                                                           IsTextSelectionEnabled="True"
+                                                           TextWrapping="Wrap" />
+                                            </ScrollViewer>
+
+                                            <Button x:Name="SettingsRegexApplyButton"
+                                                    Grid.Row="10"
+                                                    x:Uid="SettingsSearch_RegexApply"
+                                                    MinHeight="44"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="SettingsRegexApplyButton_Click" />
+                                            <Grid Grid.Row="11"
+                                                  ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button x:Uid="SettingsSearch_RegexCopyPattern"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexCopyPatternButton_Click" />
+                                                <Button Grid.Column="1"
+                                                        x:Uid="SettingsSearch_RegexCopyExport"
+                                                        MinHeight="44"
+                                                        HorizontalAlignment="Stretch"
+                                                        Click="SettingsRegexCopyExportButton_Click" />
+                                            </Grid>
+                                        </Grid>
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <TextBlock x:Name="SettingsRegexSearchStatus"
+                                   Grid.Row="1"
+                                   Grid.ColumnSpan="3"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                </AutoSuggestBox.Header>
                 <AutoSuggestBox.ItemTemplate>
                     <DataTemplate x:DataType="local:FilteredSearchResult">
                         <Grid HorizontalAlignment="Stretch"
@@ -202,6 +501,9 @@
         </muxc:NavigationView.MenuItems>
 
         <muxc:NavigationView.FooterMenuItems>
+            <muxc:NavigationViewItem x:Name="MaterialIntegrationNavItem"
+                                     x:Uid="Nav_MaterialIntegration"
+                                     Tag="MaterialIntegration_Nav" />
             <muxc:NavigationViewItem x:Name="OpenJsonNavItem"
                                      x:Uid="Nav_OpenJSON"
                                      SelectsOnInvoked="False"

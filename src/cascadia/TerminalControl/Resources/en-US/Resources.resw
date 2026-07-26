@@ -334,4 +334,46 @@
     <value>over 999</value>
     <comment>Will be read out by a screen reader when a search returns over 999 search results.</comment>
   </data>
+  <data name="SearchBox_RegexBuilder.ToolTipService.ToolTip" xml:space="preserve"><value>Open the regular expression builder</value></data>
+  <data name="SearchBox_RegexBuilder.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Open the regular expression builder</value></data>
+  <data name="RegexBuilder_Title.Text" xml:space="preserve"><value>Regular expression builder</value></data>
+  <data name="RegexBuilder_Dialect.Text" xml:space="preserve"><value>Engine: ICU regular expressions over UTF-16. Evaluation stays on this device, is time-limited, and safely handles zero-width matches.</value></data>
+  <data name="RegexBuilder_Pattern.Header" xml:space="preserve"><value>Raw pattern</value></data>
+  <data name="RegexBuilder_GuidedTitle.Text" xml:space="preserve"><value>Guided construction</value></data>
+  <data name="RegexBuilder_GuidedValue.Header" xml:space="preserve"><value>Value for the next construct</value></data>
+  <data name="RegexBuilder_AddLiteral.Content" xml:space="preserve"><value>Literal</value></data>
+  <data name="RegexBuilder_AddClass.Content" xml:space="preserve"><value>Class</value></data>
+  <data name="RegexBuilder_AddStart.Content" xml:space="preserve"><value>Start ^</value></data>
+  <data name="RegexBuilder_AddEnd.Content" xml:space="preserve"><value>End $</value></data>
+  <data name="RegexBuilder_AddGroup.Content" xml:space="preserve"><value>Group</value></data>
+  <data name="RegexBuilder_AddAlternation.Content" xml:space="preserve"><value>Or |</value></data>
+  <data name="RegexBuilder_AddOptional.Content" xml:space="preserve"><value>Optional ?</value></data>
+  <data name="RegexBuilder_AddRepeat.Content" xml:space="preserve"><value>Repeat</value></data>
+  <data name="RegexBuilder_Escaping.Text" xml:space="preserve"><value>Literal and class actions escape ICU metacharacters. Group content is treated as raw regex. Optional and Repeat create ?, *, or + quantifiers.</value></data>
+  <data name="RegexBuilder_FlagsTitle.Text" xml:space="preserve"><value>Flags</value></data>
+  <data name="RegexBuilder_CaseInsensitive.Content" xml:space="preserve"><value>Case-insensitive (i)</value></data>
+  <data name="RegexBuilder_Multiline.Content" xml:space="preserve"><value>Multiline anchors (m)</value></data>
+  <data name="RegexBuilder_DotAll.Content" xml:space="preserve"><value>Dot matches newline (s)</value></data>
+  <data name="RegexBuilder_Comments.Content" xml:space="preserve"><value>Whitespace/comments (x)</value></data>
+  <data name="RegexBuilder_Sample.Header" xml:space="preserve"><value>Sample text (never persisted or exported)</value></data>
+  <data name="RegexBuilder_Apply.Content" xml:space="preserve"><value>Use in search</value></data>
+  <data name="RegexBuilder_Copy.Content" xml:space="preserve"><value>Copy pattern</value></data>
+  <data name="RegexBuilder_Export.Content" xml:space="preserve"><value>Copy JSON</value></data>
+  <data name="RegexBuilder_Copied" xml:space="preserve"><value>Pattern copied.</value></data>
+  <data name="RegexBuilder_Exported" xml:space="preserve"><value>Portable JSON copied without sample text.</value></data>
+  <data name="RegexBuilder_PatternTooLong" xml:space="preserve"><value>Pattern exceeds the 4,096 UTF-16 code-unit limit.</value></data>
+  <data name="RegexBuilder_SampleTooLong" xml:space="preserve"><value>Sample exceeds the 65,536 UTF-16 code-unit limit.</value></data>
+  <data name="RegexBuilder_SyntaxError" xml:space="preserve"><value>Invalid ICU pattern</value></data>
+  <data name="RegexBuilder_RuntimeError" xml:space="preserve"><value>Evaluation stopped by the ICU safety limit</value></data>
+  <data name="RegexBuilder_MatchCount" xml:space="preserve"><value>Live matches</value></data>
+  <data name="RegexBuilder_Unmatched" xml:space="preserve"><value>not matched</value></data>
+  <data name="RegexBuilder_Truncated" xml:space="preserve"><value>Results were capped for a responsive preview.</value></data>
+  <data name="RegexBuilder_EmptyPattern" xml:space="preserve"><value>Enter a pattern to start the local preview.</value></data>
+  <data name="RegexBuilder_Mode.ToolTipService.ToolTip" xml:space="preserve"><value>Use regular-expression search</value></data>
+  <data name="RegexBuilder_Mode.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Use regular-expression search</value></data>
+  <data name="RegexBuilder_AddOneOrMore.Content" xml:space="preserve"><value>One or more +</value></data>
+  <data name="RegexBuilder_AddCounted.Content" xml:space="preserve"><value>Count {n,m}</value></data>
+  <data name="RegexBuilder_Matches.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Regex matches and capture groups</value></data>
+  <data name="RegexBuilder_MatchLabel" xml:space="preserve"><value>match</value></data>
+  <data name="RegexBuilder_GroupLabel" xml:space="preserve"><value>group</value></data>
 </root>

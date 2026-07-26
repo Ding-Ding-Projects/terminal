@@ -15,6 +15,31 @@ Author(s):
 --*/
 #pragma once
 
+namespace winrt::Microsoft::Terminal::Settings::Model::implementation::GlobalSettingsValidation
+{
+    inline constexpr int32_t FunnyLevelMinimum{ 1 };
+    inline constexpr int32_t FunnyLevelMaximum{ 5 };
+    inline constexpr int32_t EnglishFunnyLevelDefault{ 1 };
+    inline constexpr int32_t CantoneseFunnyLevelDefault{ 3 };
+    inline constexpr double InterfaceFontSizeScaleMinimum{ 0.8 };
+    inline constexpr double InterfaceFontSizeScaleMaximum{ 1.5 };
+    inline constexpr double InterfaceFontSizeScaleDefault{ 1.0 };
+    inline constexpr int32_t InterfaceFontWeightMinimum{ 100 };
+    inline constexpr int32_t InterfaceFontWeightMaximum{ 900 };
+    inline constexpr int32_t InterfaceFontWeightStep{ 100 };
+    inline constexpr int32_t InterfaceFontWeightDefault{ 400 };
+    inline constexpr double InterfaceCornerRadiusMinimum{ 0.0 };
+    inline constexpr double InterfaceCornerRadiusMaximum{ 32.0 };
+    inline constexpr double InterfaceCornerRadiusDefault{ 20.0 };
+    inline constexpr double InterfaceSpacingScaleMinimum{ 0.75 };
+    inline constexpr double InterfaceSpacingScaleMaximum{ 1.5 };
+    inline constexpr double InterfaceSpacingScaleDefault{ 1.0 };
+    inline constexpr uint32_t InterfaceElementOverridesMaximumLength{ 16 * 1024 };
+    inline constexpr int32_t RetainedItemMinimum{ 1 };
+    inline constexpr int32_t RetainedItemMaximum{ 500 };
+    inline constexpr int32_t RetainedItemDefault{ 100 };
+}
+
 // Macro format (defaultArgs are optional):
 // (type, name, jsonKey, defaultArgs)
 
@@ -41,6 +66,21 @@ Author(s):
     X(Model::ConfirmOnClose, ConfirmOnClose, "warning.confirmOnClose", Model::ConfirmOnClose::Automatic)                                                                                              \
     X(Model::ThemePair, Theme, "theme")                                                                                                                                                               \
     X(hstring, Language, "language")                                                                                                                                                                  \
+    X(Model::InterfaceLanguageMode, InterfaceLanguageMode, "interface.languageMode", Model::InterfaceLanguageMode::English)                                                                           \
+    X(int32_t, EnglishFunnyLevel, "interface.funnyLevel.english", GlobalSettingsValidation::EnglishFunnyLevelDefault)                                                                                 \
+    X(int32_t, CantoneseFunnyLevel, "interface.funnyLevel.cantonese", GlobalSettingsValidation::CantoneseFunnyLevelDefault)                                                                           \
+    X(Model::InterfaceDensity, InterfaceDensity, "interface.density", Model::InterfaceDensity::Comfortable)                                                                                           \
+    X(hstring, InterfaceAccentColor, "interface.accentColor", L"#6750A4")                                                                                                                             \
+    X(hstring, InterfaceFontFace, "interface.font.face", L"Segoe UI Variable")                                                                                                                        \
+    X(double, InterfaceFontSizeScale, "interface.font.sizeScale", GlobalSettingsValidation::InterfaceFontSizeScaleDefault)                                                                            \
+    X(int32_t, InterfaceFontWeight, "interface.font.weight", GlobalSettingsValidation::InterfaceFontWeightDefault)                                                                                    \
+    X(double, InterfaceCornerRadius, "interface.cornerRadius", GlobalSettingsValidation::InterfaceCornerRadiusDefault)                                                                                \
+    X(double, InterfaceSpacingScale, "interface.spacingScale", GlobalSettingsValidation::InterfaceSpacingScaleDefault)                                                                                \
+    X(hstring, InterfaceElementOverrides, "interface.elementOverrides", L"{}")                                                                                                                        \
+    X(hstring, ExternalEditorPath, "integration.externalEditorPath", L"")                                                                                                                             \
+    X(hstring, GitHubDesktopPath, "integration.githubDesktopPath", L"")                                                                                                                               \
+    X(int32_t, VersionHistoryRetention, "history.retention", GlobalSettingsValidation::RetainedItemDefault)                                                                                           \
+    X(int32_t, NotificationHistoryLimit, "notifications.historyLimit", GlobalSettingsValidation::RetainedItemDefault)                                                                                 \
     X(winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode, TabWidthMode, "tabWidthMode", winrt::Microsoft::UI::Xaml::Controls::TabViewWidthMode::Equal)                                            \
     X(bool, UseAcrylicInTabRow, "useAcrylicInTabRow", false)                                                                                                                                          \
     X(bool, ShowTabsInTitlebar, "showTabsInTitlebar", true)                                                                                                                                           \

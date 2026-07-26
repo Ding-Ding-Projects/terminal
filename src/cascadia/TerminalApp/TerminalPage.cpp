@@ -10,6 +10,7 @@
 #include <til/hash.h>
 #include <til/unicode.h>
 #include <Utils.h>
+#include <winrt/Windows.Data.Json.h>
 
 #include "../../types/inc/ColorFix.hpp"
 #include "../../types/inc/utils.hpp"
@@ -218,6 +219,123 @@ namespace clipboard
 
 namespace winrt::TerminalApp::implementation
 {
+    namespace
+    {
+        constexpr int _materialHexNibble(const wchar_t character) noexcept
+        {
+            if (character >= L'0' && character <= L'9')
+            {
+                return character - L'0';
+            }
+            if (character >= L'a' && character <= L'f')
+            {
+                return character - L'a' + 10;
+            }
+            if (character >= L'A' && character <= L'F')
+            {
+                return character - L'A' + 10;
+            }
+            return -1;
+        }
+
+        std::optional<Windows::UI::Color> _parseMaterialColor(const std::wstring_view text) noexcept
+        {
+            if ((text.size() != 7 && text.size() != 9) || text.front() != L'#')
+            {
+                return std::nullopt;
+            }
+
+            uint32_t value = 0;
+            for (const auto character : text.substr(1))
+            {
+                const auto nibble = _materialHexNibble(character);
+                if (nibble < 0)
+                {
+                    return std::nullopt;
+                }
+                value = (value << 4) | gsl::narrow<uint32_t>(nibble);
+            }
+
+            if (text.size() == 7)
+            {
+                value |= 0xff000000;
+            }
+
+            // Material chrome colors are opaque. Normalizing alpha prevents a
+            // translucent override from invalidating the foreground contrast
+            // calculation after compositing over an unknown surface.
+            return Windows::UI::ColorHelper::FromArgb(
+                0xff,
+                gsl::narrow<uint8_t>((value >> 16) & 0xff),
+                gsl::narrow<uint8_t>((value >> 8) & 0xff),
+                gsl::narrow<uint8_t>(value & 0xff));
+        }
+
+        Windows::UI::Color _materialForegroundFor(const Windows::UI::Color color) noexcept
+        {
+            const auto linearChannel = [](const uint8_t channel) noexcept {
+                const auto value = static_cast<double>(channel) / 255.0;
+                return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+            };
+            const auto luminance = 0.2126 * linearChannel(color.R) +
+                                   0.7152 * linearChannel(color.G) +
+                                   0.0722 * linearChannel(color.B);
+            // Pick the higher-contrast black/white foreground. Their contrast
+            // ratios are equal at relative luminance ~0.179, which guarantees
+            // at least 4.5:1 for either result.
+            return luminance > 0.179 ? Colors::Black() : Colors::White();
+        }
+
+        double _materialDensityScale(const InterfaceDensity density) noexcept
+        {
+            switch (density)
+            {
+            case InterfaceDensity::Compact:
+                return 0.82;
+            case InterfaceDensity::Spacious:
+                return 1.18;
+            default:
+                return 1.0;
+            }
+        }
+
+        hstring _boundedMaterialFontFace(const hstring& value)
+        {
+            constexpr size_t maximumFontFaceLength{ 256 };
+            const std::wstring_view view{ value };
+            if (view.empty())
+            {
+                return L"Segoe UI Variable";
+            }
+
+            const auto length = std::min(view.size(), maximumFontFaceLength);
+            const auto bounded = view.substr(0, length);
+            if (std::any_of(bounded.begin(), bounded.end(), [](const auto character) {
+                    return character == L'\0' || character == L'\r' || character == L'\n';
+                }))
+            {
+                return L"Segoe UI Variable";
+            }
+            return hstring{ bounded };
+        }
+
+        struct MaterialElementTarget
+        {
+            std::wstring_view jsonName;
+            std::wstring_view resourcePrefix;
+            std::wstring_view defaultBrushResource;
+            std::wstring_view defaultForegroundResource;
+        };
+
+        constexpr std::array materialElementTargets{
+            MaterialElementTarget{ L"Toolbar", L"MaterialToolbar", L"MaterialFallbackToolbarBrush", L"MaterialFallbackToolbarForegroundBrush" },
+            MaterialElementTarget{ L"Surface", L"MaterialSurface", L"MaterialFallbackSurfaceBrush", L"MaterialFallbackSurfaceForegroundBrush" },
+            MaterialElementTarget{ L"Button", L"MaterialButton", L"MaterialFallbackButtonBrush", L"MaterialFallbackButtonForegroundBrush" },
+            MaterialElementTarget{ L"Search", L"MaterialSearch", L"MaterialFallbackSearchBrush", L"MaterialFallbackSearchForegroundBrush" },
+            MaterialElementTarget{ L"Notification", L"MaterialNotification", L"MaterialFallbackNotificationBrush", L"MaterialFallbackNotificationForegroundBrush" },
+        };
+    }
+
     TerminalPage::TerminalPage(TerminalApp::WindowProperties properties, const TerminalApp::ContentManager& manager) :
         _tabs{ winrt::single_threaded_observable_vector<TerminalApp::Tab>() },
         _mruTabs{ winrt::single_threaded_observable_vector<TerminalApp::Tab>() },
@@ -277,6 +395,12 @@ namespace winrt::TerminalApp::implementation
             _terminalSettingsCache = std::make_shared<TerminalSettingsCache>(settings);
         }
         _settings = settings;
+        _EnsureMaterialAppearanceHooks();
+        try
+        {
+            _ApplyMaterialAppearance();
+        }
+        CATCH_LOG()
 
         // Make sure to call SetCommands before _RefreshUIForSettingsReload.
         // SetCommands will make sure the KeyChordText of Commands is updated, which needs
@@ -339,6 +463,14 @@ namespace winrt::TerminalApp::implementation
         _newTabButton = tabRowImpl->NewTabButton();
         _workspaceFlyout = tabRowImpl->WorkspaceFlyout();
         _workspaceDropdown = tabRowImpl->WorkspaceDropdown();
+
+        // SetSettings establishes application resources before Create. Apply once
+        // more now that the detachable titlebar controls have been realized.
+        try
+        {
+            _ApplyMaterialAppearance();
+        }
+        CATCH_LOG()
 
         // Set the initial workspace name from the window name.
         // Use raw WindowName() so unnamed windows show no text.
@@ -4604,6 +4736,20 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
+        sui.OpenGitHubDesktop([weakThis{ get_weak() }](auto&& /*s*/, const winrt::hstring& configuredPath) {
+            if (auto page{ weakThis.get() })
+            {
+                page->_OpenActivePathInGitHubDesktop(configuredPath);
+            }
+        });
+
+        sui.OpenExternalEditor([weakThis{ get_weak() }](auto&& /*s*/, const winrt::hstring& executable) {
+            if (auto page{ weakThis.get() })
+            {
+                page->_OpenSettingsInExternalEditor(executable);
+            }
+        });
+
         sui.ShowLoadWarningsDialog([weakThis{ get_weak() }](auto&& /*s*/, const Windows::Foundation::Collections::IVectorView<winrt::Microsoft::Terminal::Settings::Model::SettingsLoadWarnings>& warnings) {
             if (auto page{ weakThis.get() })
             {
@@ -5129,6 +5275,340 @@ namespace winrt::TerminalApp::implementation
         applicationState.DismissedMessages(std::move(messages));
     }
 
+    void TerminalPage::_EnsureMaterialAppearanceHooks()
+    {
+        if (_materialAccessibilitySettings)
+        {
+            return;
+        }
+
+        try
+        {
+            _materialAccessibilitySettings = Windows::UI::ViewManagement::AccessibilitySettings{};
+            _materialHighContrastChangedRevoker = _materialAccessibilitySettings.HighContrastChanged(winrt::auto_revoke, [weakThis{ get_weak() }](auto&&, auto&&) {
+                if (const auto page = weakThis.get())
+                {
+                    try
+                    {
+                        const auto applyAppearance = [weakThis]() {
+                            if (const auto page = weakThis.get())
+                            {
+                                try
+                                {
+                                    page->_ApplyMaterialAppearance();
+                                    if (page->_tabRow)
+                                    {
+                                        page->_updateThemeColors();
+                                    }
+                                }
+                                CATCH_LOG()
+                            }
+                        };
+
+                        if (page->Dispatcher().HasThreadAccess())
+                        {
+                            applyAppearance();
+                        }
+                        else
+                        {
+                            page->Dispatcher().RunAsync(CoreDispatcherPriority::Normal, applyAppearance);
+                        }
+                    }
+                    CATCH_LOG()
+                }
+            });
+        }
+        CATCH_LOG()
+    }
+
+    void TerminalPage::_ApplyMaterialAppearance()
+    {
+        if (!_settings)
+        {
+            return;
+        }
+
+        const auto globalSettings = _settings.GlobalSettings();
+        const auto finiteClamp = [](const double value, const double minimum, const double maximum, const double fallback) noexcept {
+            return std::isfinite(value) ? std::clamp(value, minimum, maximum) : fallback;
+        };
+
+        const auto fontScale = finiteClamp(globalSettings.InterfaceFontSizeScale(), 0.8, 1.5, 1.0);
+        const auto cornerRadius = finiteClamp(globalSettings.InterfaceCornerRadius(), 0.0, 32.0, 20.0);
+        const auto spacingScale = finiteClamp(globalSettings.InterfaceSpacingScale(), 0.75, 1.5, 1.0);
+        const auto densityScale = _materialDensityScale(globalSettings.InterfaceDensity());
+        const auto fontWeightValue = std::clamp(globalSettings.InterfaceFontWeight(), 100, 900);
+        const auto fontFace = _boundedMaterialFontFace(globalSettings.InterfaceFontFace());
+        const auto fontFamily = Media::FontFamily{ fontFace };
+        const auto fontWeight = Windows::UI::Text::FontWeight{ gsl::narrow<uint16_t>(fontWeightValue) };
+        const auto bodyFontSize = 14.0 * fontScale;
+
+        // These inherited properties affect XAML chrome only. The terminal buffer is
+        // rendered by TermControl from its profile-specific font settings.
+        this->FontFamily(fontFamily);
+        this->FontSize(bodyFontSize);
+        this->FontWeight(fontWeight);
+        if (_tabRow)
+        {
+            _tabRow.FontFamily(fontFamily);
+            _tabRow.FontSize(bodyFontSize);
+            _tabRow.FontWeight(fontWeight);
+        }
+        if (_tabView)
+        {
+            _tabView.FontFamily(fontFamily);
+            _tabView.FontSize(bodyFontSize);
+            _tabView.FontWeight(fontWeight);
+        }
+        if (_newTabButton)
+        {
+            _newTabButton.FontFamily(fontFamily);
+            _newTabButton.FontSize(bodyFontSize);
+            _newTabButton.FontWeight(fontWeight);
+        }
+        if (_workspaceDropdown)
+        {
+            _workspaceDropdown.FontFamily(fontFamily);
+            _workspaceDropdown.FontSize(bodyFontSize);
+            _workspaceDropdown.FontWeight(fontWeight);
+        }
+
+        const auto application = Application::Current();
+        if (!application)
+        {
+            return;
+        }
+
+        const auto resources = application.Resources();
+        for (const auto& key : _materialResourceKeys)
+        {
+            const auto boxedKey = box_value(key);
+            if (resources.HasKey(boxedKey))
+            {
+                resources.Remove(boxedKey);
+            }
+        }
+        _materialResourceKeys.clear();
+
+        const auto insertResource = [&](const std::wstring_view name, const auto& value) {
+            const hstring key{ name };
+            resources.Insert(box_value(key), value);
+            _materialResourceKeys.emplace_back(key);
+        };
+
+        bool highContrast = false;
+        try
+        {
+            highContrast = _materialAccessibilitySettings && _materialAccessibilitySettings.HighContrast();
+        }
+        CATCH_LOG()
+
+        const auto controlPaddingScale = spacingScale * densityScale;
+        const auto controlRadius = CornerRadiusHelper::FromUniformRadius(cornerRadius);
+        const auto overlayRadius = CornerRadiusHelper::FromUniformRadius(std::min(cornerRadius + 8.0, 48.0));
+        const auto cardPadding = ThicknessHelper::FromUniformLength(24.0 * controlPaddingScale);
+        const auto buttonPadding = ThicknessHelper::FromLengths(20.0 * controlPaddingScale,
+                                                                10.0 * controlPaddingScale,
+                                                                20.0 * controlPaddingScale,
+                                                                10.0 * controlPaddingScale);
+        const auto textControlPadding = ThicknessHelper::FromLengths(12.0 * controlPaddingScale,
+                                                                     8.0 * controlPaddingScale,
+                                                                     12.0 * controlPaddingScale,
+                                                                     8.0 * controlPaddingScale);
+
+        // Standard theme keys make the setting effective across existing WinUI
+        // controls; Material* keys give custom surfaces a stable contract.
+        insertResource(L"ContentControlThemeFontFamily", fontFamily);
+        insertResource(L"TextControlThemeFontFamily", fontFamily);
+        insertResource(L"ControlContentThemeFontSize", box_value(bodyFontSize));
+        insertResource(L"TextControlThemeFontSize", box_value(bodyFontSize));
+        insertResource(L"DefaultTextBlockFontSize", box_value(bodyFontSize));
+        insertResource(L"CaptionTextBlockFontSize", box_value(12.0 * fontScale));
+        insertResource(L"BaseTextBlockFontSize", box_value(15.0 * fontScale));
+        insertResource(L"BodyTextBlockFontSize", box_value(bodyFontSize));
+        insertResource(L"SubtitleTextBlockFontSize", box_value(20.0 * fontScale));
+        insertResource(L"TitleTextBlockFontSize", box_value(24.0 * fontScale));
+        insertResource(L"SubheaderTextBlockFontSize", box_value(34.0 * fontScale));
+        insertResource(L"HeaderTextBlockFontSize", box_value(46.0 * fontScale));
+        insertResource(L"TabViewItemHeaderFontSize", box_value(12.0 * fontScale));
+        insertResource(L"ControlCornerRadius", box_value(controlRadius));
+        insertResource(L"OverlayCornerRadius", box_value(overlayRadius));
+        insertResource(L"ButtonPadding", box_value(buttonPadding));
+        insertResource(L"TextControlThemePadding", box_value(textControlPadding));
+        insertResource(L"FlyoutContentPadding", box_value(ThicknessHelper::FromUniformLength(16.0 * controlPaddingScale)));
+
+        insertResource(L"MaterialInterfaceFontFamily", fontFamily);
+        insertResource(L"MaterialInterfaceFontSizeScale", box_value(fontScale));
+        insertResource(L"MaterialInterfaceFontWeight", box_value(fontWeight));
+        insertResource(L"MaterialDensityScale", box_value(densityScale));
+        insertResource(L"MaterialSpacingScale", box_value(spacingScale));
+        insertResource(L"MaterialHighContrastEnabled", box_value(highContrast));
+        insertResource(L"MaterialMinimumTargetSize", box_value(std::max(44.0, 44.0 * densityScale)));
+        insertResource(L"MaterialControlPadding", box_value(buttonPadding));
+        insertResource(L"MaterialCardPadding", box_value(cardPadding));
+        insertResource(L"MaterialShapeMedium", box_value(CornerRadiusHelper::FromUniformRadius(cornerRadius * 0.6)));
+        insertResource(L"MaterialShapeLarge", box_value(controlRadius));
+        insertResource(L"MaterialShapeExtraLarge", box_value(overlayRadius));
+        insertResource(L"MaterialShapeFull", box_value(CornerRadiusHelper::FromUniformRadius(std::max(24.0, cornerRadius))));
+
+        // User colors must never replace the operating system's high-contrast
+        // palette. Removing our app-level entries above reveals the system keys.
+        if (!highContrast)
+        {
+            if (const auto accentColor = _parseMaterialColor(globalSettings.InterfaceAccentColor()))
+            {
+                const auto accentBrush = SolidColorBrush{ *accentColor };
+                const auto foregroundColor = _materialForegroundFor(*accentColor);
+                const auto foregroundBrush = SolidColorBrush{ foregroundColor };
+
+                insertResource(L"SystemAccentColor", box_value(*accentColor));
+                insertResource(L"SystemControlBackgroundAccentBrush", accentBrush);
+                insertResource(L"SystemControlHighlightAccentBrush", accentBrush);
+                insertResource(L"MaterialPrimaryColor", box_value(*accentColor));
+                insertResource(L"MaterialPrimaryBrush", accentBrush);
+                insertResource(L"MaterialOnPrimaryColor", box_value(foregroundColor));
+                insertResource(L"MaterialOnPrimaryBrush", foregroundBrush);
+            }
+        }
+
+        Windows::Data::Json::JsonObject overrideRoot{ nullptr };
+        const auto serializedOverrides = globalSettings.InterfaceElementOverrides();
+        if (!serializedOverrides.empty() && serializedOverrides.size() <= 16 * 1024)
+        {
+            try
+            {
+                overrideRoot = Windows::Data::Json::JsonObject::Parse(serializedOverrides);
+            }
+            CATCH_LOG()
+        }
+
+        for (const auto& target : materialElementTargets)
+        {
+            auto targetFontFace = fontFace;
+            auto targetFontSize = bodyFontSize;
+            auto targetRadius = cornerRadius;
+            auto targetSpacing = 12.0 * controlPaddingScale;
+            std::optional<Color> targetColor;
+            Media::Brush targetBrush{ nullptr };
+            Media::Brush targetForegroundBrush{ nullptr };
+
+            try
+            {
+                const auto requestedTheme = highContrast || !globalSettings.CurrentTheme() ? ElementTheme::Default : globalSettings.CurrentTheme().RequestedTheme();
+                targetBrush = ThemeLookup(resources, requestedTheme, box_value(target.defaultBrushResource)).try_as<Media::Brush>();
+                targetForegroundBrush = ThemeLookup(resources, requestedTheme, box_value(target.defaultForegroundResource)).try_as<Media::Brush>();
+            }
+            CATCH_LOG()
+            if (!targetBrush)
+            {
+                targetBrush = SolidColorBrush{ Colors::Transparent() };
+            }
+            if (!targetForegroundBrush)
+            {
+                targetForegroundBrush = SolidColorBrush{ Colors::White() };
+            }
+
+            try
+            {
+                const hstring targetName{ target.jsonName };
+                if (overrideRoot && overrideRoot.HasKey(targetName))
+                {
+                    const auto targetValue = overrideRoot.Lookup(targetName);
+                    if (targetValue && targetValue.ValueType() == Windows::Data::Json::JsonValueType::Object)
+                    {
+                        const auto targetObject = targetValue.GetObject();
+                        const auto lookup = [&](const std::wstring_view name) -> Windows::Data::Json::IJsonValue {
+                            const hstring key{ name };
+                            return targetObject.HasKey(key) ? targetObject.Lookup(key) : nullptr;
+                        };
+
+                        if (const auto colorValue = lookup(L"color"); colorValue && colorValue.ValueType() == Windows::Data::Json::JsonValueType::String)
+                        {
+                            targetColor = _parseMaterialColor(colorValue.GetString());
+                        }
+                        if (const auto fontValue = lookup(L"font"); fontValue && fontValue.ValueType() == Windows::Data::Json::JsonValueType::String)
+                        {
+                            const auto requestedFace = fontValue.GetString();
+                            if (!requestedFace.empty())
+                            {
+                                targetFontFace = _boundedMaterialFontFace(requestedFace);
+                            }
+                        }
+                        if (const auto sizeValue = lookup(L"size"); sizeValue && sizeValue.ValueType() == Windows::Data::Json::JsonValueType::Number)
+                        {
+                            targetFontSize = finiteClamp(sizeValue.GetNumber(), 8.0, 72.0, targetFontSize);
+                        }
+                        if (const auto radiusValue = lookup(L"radius"); radiusValue && radiusValue.ValueType() == Windows::Data::Json::JsonValueType::Number)
+                        {
+                            targetRadius = finiteClamp(radiusValue.GetNumber(), 0.0, 48.0, targetRadius);
+                        }
+                        if (const auto spacingValue = lookup(L"spacing"); spacingValue && spacingValue.ValueType() == Windows::Data::Json::JsonValueType::Number)
+                        {
+                            targetSpacing = finiteClamp(spacingValue.GetNumber(), 0.0, 48.0, targetSpacing);
+                        }
+                    }
+                }
+            }
+            CATCH_LOG()
+
+            const auto resourceName = [&](const std::wstring_view suffix) {
+                std::wstring result{ target.resourcePrefix };
+                result.append(suffix);
+                return result;
+            };
+
+            insertResource(resourceName(L"FontFamily"), Media::FontFamily{ targetFontFace });
+            insertResource(resourceName(L"FontSize"), box_value(targetFontSize));
+            insertResource(resourceName(L"CornerRadius"), box_value(CornerRadiusHelper::FromUniformRadius(targetRadius)));
+            insertResource(resourceName(L"Spacing"), box_value(targetSpacing));
+            insertResource(resourceName(L"Padding"), box_value(ThicknessHelper::FromUniformLength(targetSpacing)));
+            if (!highContrast && targetColor)
+            {
+                insertResource(resourceName(L"Color"), box_value(*targetColor));
+                targetBrush = SolidColorBrush{ *targetColor };
+                targetForegroundBrush = SolidColorBrush{ _materialForegroundFor(*targetColor) };
+            }
+            insertResource(resourceName(L"Brush"), targetBrush);
+            insertResource(resourceName(L"ForegroundBrush"), targetForegroundBrush);
+
+            const auto targetPadding = ThicknessHelper::FromUniformLength(targetSpacing);
+            const auto targetCornerRadius = CornerRadiusHelper::FromUniformRadius(targetRadius);
+            const auto targetFontFamily = Media::FontFamily{ targetFontFace };
+            if (target.jsonName == L"Toolbar" && _tabRow)
+            {
+                _tabRow.FontFamily(targetFontFamily);
+                _tabRow.FontSize(targetFontSize);
+                _tabRow.Padding(targetPadding);
+                _tabRow.CornerRadius(targetCornerRadius);
+                _tabRow.Background(targetBrush);
+                _tabRow.Foreground(targetForegroundBrush);
+            }
+            else if (target.jsonName == L"Button")
+            {
+                if (_newTabButton)
+                {
+                    _newTabButton.FontFamily(targetFontFamily);
+                    _newTabButton.FontSize(targetFontSize);
+                    _newTabButton.Padding(targetPadding);
+                    _newTabButton.CornerRadius(targetCornerRadius);
+                    _newTabButton.Background(targetBrush);
+                    _newTabButton.Foreground(targetForegroundBrush);
+                }
+                if (_workspaceDropdown)
+                {
+                    _workspaceDropdown.FontFamily(targetFontFamily);
+                    _workspaceDropdown.FontSize(targetFontSize);
+                    _workspaceDropdown.Padding(targetPadding);
+                    _workspaceDropdown.CornerRadius(targetCornerRadius);
+                    _workspaceDropdown.Background(targetBrush);
+                    _workspaceDropdown.Foreground(targetForegroundBrush);
+                }
+            }
+        }
+
+        InvalidateMeasure();
+    }
+
     void TerminalPage::_updateThemeColors()
     {
         if (_settings == nullptr)
@@ -5250,6 +5730,14 @@ namespace winrt::TerminalApp::implementation
             // use that as an indication to use the default window frame.
             FrameBrush(nullptr);
         }
+
+        // Theme updates restore upstream titlebar/button brushes. Reapply the
+        // user's scoped Material overrides last so those explicit choices win.
+        try
+        {
+            _ApplyMaterialAppearance();
+        }
+        CATCH_LOG()
     }
 
     // Function Description:

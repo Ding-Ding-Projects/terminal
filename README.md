@@ -1,8 +1,18 @@
 ![Windows Terminal project logos and branding image](https://github.com/microsoft/terminal/assets/91625426/333ddc76-8ab2-4eb4-a8c0-4d7b953b1179)
 
-[![Terminal Build Status](https://dev.azure.com/shine-oss/terminal/_apis/build/status%2FTerminal%20CI?branchName=main)](https://dev.azure.com/shine-oss/terminal/_build/latest?definitionId=1&branchName=main)
+[![Fork build, test, release, and Pages](https://github.com/Ding-Ding-Projects/terminal/actions/workflows/ci-release.yml/badge.svg?branch=main)](https://github.com/Ding-Ding-Projects/terminal/actions/workflows/ci-release.yml)
+[![Latest fork release](https://img.shields.io/github/v/release/Ding-Ding-Projects/terminal?display_name=tag&label=fork%20release)](https://github.com/Ding-Ding-Projects/terminal/releases)
 
 # Welcome to the Windows Terminal, Console and Command-Line repo
+
+> [!IMPORTANT]
+> This is the [`Ding-Ding-Projects/terminal`](https://github.com/Ding-Ding-Projects/terminal)
+> fork of [`microsoft/terminal`](https://github.com/microsoft/terminal). Microsoft
+> Store packages, Microsoft support, and upstream release notes remain with the
+> Microsoft project. This fork publishes independently signed CI packages,
+> repository documentation, and experimental features. See the [fork roadmap](./ROADMAP.md),
+> [handoff](./HANDOFF.md), and [feature documentation](./doc/README.md) before
+> installing or contributing.
 
 <details>
   <summary><strong>Table of Contents</strong></summary>
@@ -14,6 +24,7 @@
     - [Via Windows Package Manager CLI (aka winget)](#via-windows-package-manager-cli-aka-winget)
     - [Via Chocolatey (unofficial)](#via-chocolatey-unofficial)
     - [Via Scoop (unofficial)](#via-scoop-unofficial)
+- [Fork feature set](#fork-feature-set)
 - [Installing Windows Terminal Canary](#installing-windows-terminal-canary)
 - [Terminal \& Console Overview](#terminal--console-overview)
   - [Windows Terminal](#windows-terminal)
@@ -74,7 +85,7 @@ This is our preferred method.
 #### Via GitHub
 
 For users who are unable to install Windows Terminal from the Microsoft Store,
-released builds can be manually downloaded from this repository's [Releases
+official Microsoft-signed builds can be downloaded from the [upstream Releases
 page](https://github.com/microsoft/terminal/releases).
 
 Download the `Microsoft.WindowsTerminal_<versionNumber>.msixbundle` file from
@@ -89,6 +100,20 @@ fails for any reason, you can try the following command at a PowerShell prompt:
 
 Add-AppxPackage Microsoft.WindowsTerminal_<versionNumber>.msixbundle
 ```
+
+Successful fork workflow runs publish builds separately on the
+[`Ding-Ding-Projects/terminal` Releases page](https://github.com/Ding-Ding-Projects/terminal/releases).
+Each automated fork release includes a uniquely signed `.msixbundle`, its exact
+public certificate, checksums, and `Install-ForkPackage.ps1`. The installer
+verifies that the bundle was signed by that certificate, asks before trusting
+it for the current user, and then installs the bundle. Fork certificates are
+not Microsoft certificates and must not be used to establish trust in any
+other package. The package intentionally retains the internal
+`WindowsTerminalDev` identity stem so Dev-brand runtime detection and the
+`wtd.exe` alias remain coherent; its fork publisher creates a distinct package
+family identity and does not imply Microsoft signing or support. The
+[fork release packaging reference](./doc/reference/fork-release-packaging.md)
+documents the complete trust and verification model.
 
 > [!NOTE]
 > If you install Terminal manually:
@@ -152,6 +177,22 @@ If you have any issues when installing/updating the package, please search for
 or report the same on the [issues
 page](https://github.com/lukesampson/scoop-extras/issues) of Scoop Extras bucket
 repository.
+
+---
+
+## Fork feature set
+
+The fork adds a responsive Material settings surface with persisted appearance,
+English/Cantonese/bilingual language and tone controls, accessible non-blocking
+notification history, and isolated local Git-backed settings history. Its
+productivity integrations include a bounded ICU regex builder on each genuine
+search surface plus GitHub Desktop and configurable external-editor launchers.
+GitHub Desktop opens the active repository (or working folder), while the
+external editor opens `settings.json` when available. The default Command
+Palette includes “Open active repository or folder in GitHub Desktop,” backed
+by the `openInGitHubDesktop` action. See the
+[feature documentation](./doc/features/README.md) for behavior, limits, failure
+modes, privacy, and current verification evidence.
 
 ---
 
@@ -296,9 +337,17 @@ Visual Studio.
 
 ## Documentation
 
-All project documentation is located at [aka.ms/terminal-docs](https://aka.ms/terminal-docs). If you would like
-to contribute to the documentation, please submit a pull request on the [Windows
-Terminal Documentation repo](https://github.com/MicrosoftDocs/terminal).
+Fork-specific documentation is indexed in [the repository documentation
+hub](./doc/README.md) and prepared for publication through
+[GitHub Pages](https://ding-ding-projects.github.io/terminal/).
+The current delivery plan and verification state live in [ROADMAP.md](./ROADMAP.md)
+and [HANDOFF.md](./HANDOFF.md). The fork's [GitHub wiki](https://github.com/Ding-Ding-Projects/terminal/wiki)
+provides a concise operational mirror.
+
+Official Windows Terminal user documentation remains at
+[aka.ms/terminal-docs](https://aka.ms/terminal-docs). Contributions to the
+official documentation belong in the [Windows Terminal Documentation
+repository](https://github.com/MicrosoftDocs/terminal).
 
 ---
 
@@ -314,7 +363,11 @@ help avoid any wasted or duplicate effort.
 
 ## Communicating with the Team
 
-The easiest way to communicate with the team is via GitHub issues.
+For this fork, use [GitHub Discussions](https://github.com/Ding-Ding-Projects/terminal/discussions)
+for progress and design conversation and
+[fork issues](https://github.com/Ding-Ding-Projects/terminal/issues) for actionable,
+reproducible work. Upstream product
+reports belong in the [Microsoft issue tracker](https://github.com/microsoft/terminal/issues).
 
 Please file new issues, feature requests and suggestions, but **DO search for
 similar open/closed preexisting issues before creating a new issue.**

@@ -31,6 +31,20 @@ static constexpr std::string_view LegacyWarnAboutMultiLinePasteKey{ "multiLinePa
 static constexpr std::string_view LegacyConfirmCloseAllTabsKey{ "confirmCloseAllTabs" };
 static constexpr std::string_view LegacyPersistedWindowLayout{ "persistedWindowLayout" };
 
+namespace
+{
+    double clampFinite(const double value, const double minimum, const double maximum, const double fallback) noexcept
+    {
+        return std::isfinite(value) ? std::clamp(value, minimum, maximum) : fallback;
+    }
+
+    constexpr bool isHighSurrogate(const wchar_t value) noexcept
+    {
+        const auto codeUnit{ static_cast<uint16_t>(value) };
+        return codeUnit >= 0xD800 && codeUnit <= 0xDBFF;
+    }
+}
+
 // Method Description:
 // - Copies any extraneous data from the parent before completing a CreateChild call
 // Arguments:
@@ -196,6 +210,82 @@ void GlobalAppSettings::LayerJson(const Json::Value& json, const OriginTag origi
     if (this->HasInitialRows())
     {
         this->InitialRows(std::clamp(this->InitialRows(), 1, 999));
+    }
+
+    // Keep persisted interface settings inside the bounds exposed by the UI and
+    // schema. Only normalize explicitly layered values so inherited/default
+    // values remain unset and therefore do not get written to settings.json.
+    if (this->HasEnglishFunnyLevel())
+    {
+        this->EnglishFunnyLevel(std::clamp(this->EnglishFunnyLevel(),
+                                           GlobalSettingsValidation::FunnyLevelMinimum,
+                                           GlobalSettingsValidation::FunnyLevelMaximum));
+    }
+    if (this->HasCantoneseFunnyLevel())
+    {
+        this->CantoneseFunnyLevel(std::clamp(this->CantoneseFunnyLevel(),
+                                             GlobalSettingsValidation::FunnyLevelMinimum,
+                                             GlobalSettingsValidation::FunnyLevelMaximum));
+    }
+    if (this->HasInterfaceFontSizeScale())
+    {
+        this->InterfaceFontSizeScale(clampFinite(this->InterfaceFontSizeScale(),
+                                                 GlobalSettingsValidation::InterfaceFontSizeScaleMinimum,
+                                                 GlobalSettingsValidation::InterfaceFontSizeScaleMaximum,
+                                                 GlobalSettingsValidation::InterfaceFontSizeScaleDefault));
+    }
+    if (this->HasInterfaceFontWeight())
+    {
+        const auto clamped{ std::clamp(this->InterfaceFontWeight(),
+                                       GlobalSettingsValidation::InterfaceFontWeightMinimum,
+                                       GlobalSettingsValidation::InterfaceFontWeightMaximum) };
+        const auto normalized{ ((clamped + (GlobalSettingsValidation::InterfaceFontWeightStep / 2)) /
+                                GlobalSettingsValidation::InterfaceFontWeightStep) *
+                               GlobalSettingsValidation::InterfaceFontWeightStep };
+        this->InterfaceFontWeight(normalized);
+    }
+    if (this->HasInterfaceCornerRadius())
+    {
+        this->InterfaceCornerRadius(clampFinite(this->InterfaceCornerRadius(),
+                                                GlobalSettingsValidation::InterfaceCornerRadiusMinimum,
+                                                GlobalSettingsValidation::InterfaceCornerRadiusMaximum,
+                                                GlobalSettingsValidation::InterfaceCornerRadiusDefault));
+    }
+    if (this->HasInterfaceSpacingScale())
+    {
+        this->InterfaceSpacingScale(clampFinite(this->InterfaceSpacingScale(),
+                                                GlobalSettingsValidation::InterfaceSpacingScaleMinimum,
+                                                GlobalSettingsValidation::InterfaceSpacingScaleMaximum,
+                                                GlobalSettingsValidation::InterfaceSpacingScaleDefault));
+    }
+    if (this->HasInterfaceElementOverrides())
+    {
+        const auto overrides{ this->InterfaceElementOverrides() };
+        if (overrides.size() > GlobalSettingsValidation::InterfaceElementOverridesMaximumLength)
+        {
+            auto length{ GlobalSettingsValidation::InterfaceElementOverridesMaximumLength };
+            const auto view{ std::wstring_view{ overrides } };
+
+            // Do not leave an unpaired high surrogate at the end of the
+            // normalized WinRT string.
+            if (length > 0 && isHighSurrogate(view[length - 1]))
+            {
+                --length;
+            }
+            this->InterfaceElementOverrides(winrt::hstring{ view.substr(0, length) });
+        }
+    }
+    if (this->HasVersionHistoryRetention())
+    {
+        this->VersionHistoryRetention(std::clamp(this->VersionHistoryRetention(),
+                                                 GlobalSettingsValidation::RetainedItemMinimum,
+                                                 GlobalSettingsValidation::RetainedItemMaximum));
+    }
+    if (this->HasNotificationHistoryLimit())
+    {
+        this->NotificationHistoryLimit(std::clamp(this->NotificationHistoryLimit(),
+                                                  GlobalSettingsValidation::RetainedItemMinimum,
+                                                  GlobalSettingsValidation::RetainedItemMaximum));
     }
     LayerActionsFrom(json, origin, true);
 

@@ -6,6 +6,7 @@
 #include "MainPage.g.h"
 #include "Breadcrumb.g.h"
 #include "NavigateToPageArgs.g.h"
+#include "LocalVersionHistoryService.h"
 #include "Utils.h"
 #include "SearchIndex.h"
 
@@ -53,6 +54,16 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         safe_void_coroutine SettingsSearchBox_TextChanged(const Windows::UI::Xaml::Controls::AutoSuggestBox& sender, const Windows::UI::Xaml::Controls::AutoSuggestBoxTextChangedEventArgs& args);
         void SettingsSearchBox_QuerySubmitted(const Windows::UI::Xaml::Controls::AutoSuggestBox& sender, const Windows::UI::Xaml::Controls::AutoSuggestBoxQuerySubmittedEventArgs& args);
         void SettingsSearchBox_SuggestionChosen(const Windows::UI::Xaml::Controls::AutoSuggestBox& sender, const Windows::UI::Xaml::Controls::AutoSuggestBoxSuggestionChosenEventArgs& args);
+        void SettingsRegexModeButton_Checked(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexModeButton_Unchecked(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexBuilderFlyout_Opening(const Windows::Foundation::IInspectable& sender, const Windows::Foundation::IInspectable& args);
+        void SettingsRegexPatternBox_TextChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Controls::TextChangedEventArgs& args);
+        void SettingsRegexSampleBox_TextChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Controls::TextChangedEventArgs& args);
+        void SettingsRegexBuilderOptionChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexGuideButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexApplyButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexCopyPatternButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void SettingsRegexCopyExportButton_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
 
         void SettingsNav_Loaded(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
         void SettingsNav_ItemInvoked(const Microsoft::UI::Xaml::Controls::NavigationView& sender, const Microsoft::UI::Xaml::Controls::NavigationViewItemInvokedEventArgs& args);
@@ -73,6 +84,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Editor::ActionsViewModel ActionsVM() const noexcept { return _actionsVM; }
 
         til::typed_event<Windows::Foundation::IInspectable, Model::SettingsTarget> OpenJson;
+        til::typed_event<Windows::Foundation::IInspectable, hstring> OpenGitHubDesktop;
+        til::typed_event<Windows::Foundation::IInspectable, hstring> OpenExternalEditor;
         til::typed_event<Windows::Foundation::IInspectable, Windows::Foundation::Collections::IVectorView<Model::SettingsLoadWarnings>> ShowLoadWarningsDialog;
 
     private:
@@ -103,11 +116,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         Microsoft::UI::Xaml::Controls::NavigationViewItem _FindProfileNavItem(winrt::guid profileGuid) const;
 
         void _AnnounceNavPaneState(bool opened);
+        safe_void_coroutine _SnapshotSavedSettings();
+        void _ShowAutomaticHistoryWarning(const hstring& title, const hstring& message);
 
         void _UpdateBackgroundForMica();
         void _MoveXamlParsedNavItemsIntoItemSource();
 
         safe_void_coroutine _UpdateSearchIndex();
+        void _StartSettingsSearch();
+        safe_void_coroutine _RunSettingsSearch(const hstring query, const SettingsSearchOptions options, const uint64_t generation);
+        void _SetSettingsRegexMode(const bool enabled);
+        void _UpdateSettingsRegexPreview();
+        SettingsSearchOptions _SettingsSearchOptions();
+        ::Microsoft::Terminal::Control::RegexBuilderFlags _SettingsRegexFlags();
+        static std::wstring _EscapeSettingsRegexLiteral(const std::wstring_view value, const bool commentsMode);
+        static std::wstring _EscapeSettingsRegexCharacterClass(const std::wstring_view value);
+        void _CopySettingsRegexText(const hstring& value);
 
         winrt::Microsoft::Terminal::Settings::Editor::ProfileViewModel _profileDefaultsVM{ nullptr };
         Windows::Foundation::Collections::IVector<winrt::Microsoft::Terminal::Settings::Editor::ProfileViewModel> _profileVMs{ nullptr };
@@ -117,6 +141,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         winrt::Microsoft::Terminal::Settings::Editor::ExtensionsViewModel _extensionsVM{ nullptr };
 
         Windows::Foundation::IAsyncOperation<Windows::Foundation::Collections::IObservableVector<Windows::Foundation::IInspectable>> _currentSearch{ nullptr };
+        uint64_t _settingsSearchGeneration{ 0 };
+        bool _settingsRegexSyncing{ false };
+        bool _settingsRegexBuilderInitialized{ false };
+        Microsoft::UI::Xaml::Controls::TeachingTip _automaticHistoryWarning{ nullptr };
 
         Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _profileViewModelChangedRevoker;
         Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _colorSchemesPageViewModelChangedRevoker;

@@ -7,6 +7,8 @@
 #include "FilteredCommand.g.h"
 #include "fzf/fzf.h"
 
+#include <functional>
+
 // fwdecl unittest classes
 namespace TerminalAppLocalTests
 {
@@ -17,10 +19,26 @@ namespace winrt::TerminalApp::implementation
 {
     struct FilteredCommand : FilteredCommandT<FilteredCommand>
     {
+        enum class RegexFilterResult
+        {
+            Match,
+            NoMatch,
+            Invalid,
+            SafetyLimit,
+            BudgetExceeded,
+        };
+
         FilteredCommand() = default;
         FilteredCommand(const winrt::TerminalApp::IPaletteItem& item);
 
         void UpdateFilter(std::shared_ptr<fzf::matcher::Pattern> pattern);
+        void UpdateRegexFilter(std::vector<winrt::TerminalApp::HighlightedRun> nameHighlights,
+                               std::vector<winrt::TerminalApp::HighlightedRun> subtitleHighlights,
+                               int32_t weight);
+        void SetItemChangedCallback(std::function<void()> callback);
+        static RegexFilterResult EvaluateRegexFilter(const winrt::Microsoft::Terminal::Control::RegexSearchBuilder& builder,
+                                                     const winrt::TerminalApp::FilteredCommand& command,
+                                                     std::chrono::steady_clock::time_point deadline);
 
         static int Compare(const winrt::TerminalApp::FilteredCommand& first, const winrt::TerminalApp::FilteredCommand& second);
 
@@ -34,6 +52,7 @@ namespace winrt::TerminalApp::implementation
 
     private:
         std::shared_ptr<fzf::matcher::Pattern> _pattern;
+        std::function<void()> _itemChangedCallback;
         void _update();
         Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _itemChangedRevoker;
 

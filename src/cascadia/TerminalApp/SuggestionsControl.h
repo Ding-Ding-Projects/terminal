@@ -75,6 +75,14 @@ namespace winrt::TerminalApp::implementation
         TerminalApp::SuggestionsDirection _direction{ TerminalApp::SuggestionsDirection::TopDown };
 
         bool _lastFilterTextWasEmpty{ true };
+        enum class RegexFilterState
+        {
+            None,
+            Invalid,
+            BudgetExceeded,
+        };
+        static constexpr std::chrono::milliseconds RegexFilterBudget{ 250 };
+        RegexFilterState _regexFilterState{ RegexFilterState::None };
         Windows::Foundation::Point _anchor;
         Windows::Foundation::Size _space;
 
@@ -88,6 +96,7 @@ namespace winrt::TerminalApp::implementation
 
         void _switchToMode();
         void _setDirection(TerminalApp::SuggestionsDirection direction);
+        void _attachItemChangedCallback(const winrt::TerminalApp::FilteredCommand& command);
 
         void _scrollToIndex(uint32_t index);
 
@@ -101,6 +110,7 @@ namespace winrt::TerminalApp::implementation
         void _recalculateTopMargin();
 
         void _filterTextChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs& args);
+        void _setRegexFilterStatus();
         void _previewKeyDownHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
         void _keyUpHandler(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
 

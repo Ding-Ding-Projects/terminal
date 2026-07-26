@@ -63,6 +63,10 @@
     <ClInclude Include="XamlUiaTextRange.h" />
     <ClInclude Include="HwndTerminal.hpp" />
     <ClInclude Include="HwndTerminalAutomationPeer.hpp" />
+    <ClInclude Include="RegexBuilderEngine.h" />
+    <ClInclude Include="RegexSearchBuilder.h">
+      <DependentUpon>RegexSearchBuilder.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
   <!-- ========================= Cpp Files ======================== -->
   <ItemGroup>
@@ -104,6 +108,10 @@
     <ClCompile Include="XamlUiaTextRange.cpp" />
     <ClCompile Include="HwndTerminal.cpp" />
     <ClCompile Include="HwndTerminalAutomationPeer.cpp" />
+    <ClCompile Include="RegexBuilderEngine.cpp" />
+    <ClCompile Include="RegexSearchBuilder.cpp">
+      <DependentUpon>RegexSearchBuilder.xaml</DependentUpon>
+    </ClCompile>
   </ItemGroup>
   <!-- ========================= idl Files ======================== -->
   <ItemGroup>
@@ -119,6 +127,9 @@
     <Midl Include="SearchBoxControl.idl">
       <DependentUpon>SearchBoxControl.xaml</DependentUpon>
     </Midl>
+    <Midl Include="RegexSearchBuilder.idl">
+      <DependentUpon>RegexSearchBuilder.xaml</DependentUpon>
+    </Midl>
     <Midl Include="XamlLights.idl" />
     <Midl Include="TermControl.idl">
       <DependentUpon>TermControl.xaml</DependentUpon>
@@ -130,6 +141,9 @@
   <!-- ========================= XAML Files ======================== -->
   <ItemGroup>
     <Page Include="SearchBoxControl.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="RegexSearchBuilder.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="TermControl.xaml">

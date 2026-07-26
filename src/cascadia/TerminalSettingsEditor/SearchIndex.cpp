@@ -9,6 +9,8 @@
 #include <winrt/Windows.ApplicationModel.Resources.Core.h>
 #include <ScopedResourceLoader.h>
 
+#include <chrono>
+
 // Weight multipliers for search result scoring.
 // Higher values prioritize certain types of matches over others.
 static constexpr int WeightRuntimeObjectMatch = 6; // Direct runtime object name match (e.g., "PowerShell")
@@ -19,6 +21,12 @@ static constexpr int WeightDisplayTextNeutral = 2; // Display text in English (f
 
 // Minimum fzf score threshold to filter out low-quality fuzzy matches
 static constexpr int MinimumMatchScore = 100;
+
+// A search can touch hundreds of localized fields. The per-match ICU limits in
+// RegexBuilderEngine prevent catastrophic backtracking in one field; this
+// additional wall-clock budget prevents a hostile expression from multiplying
+// that cost across the whole settings index.
+static constexpr auto RegexSearchBudget = std::chrono::milliseconds{ 250 };
 
 namespace winrt
 {
@@ -55,6 +63,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     Editor::FilteredSearchResult FilteredSearchResult::CreateNoResultsItem(const winrt::hstring& query)
     {
         return winrt::make<FilteredSearchResult>(nullptr, nullptr, nullptr, hstring{ fmt::format(fmt::runtime(std::wstring{ RS_(L"Search_NoResults") }), query) });
+    }
+
+    Editor::FilteredSearchResult FilteredSearchResult::CreateRegexBudgetExceededItem()
+    {
+        return winrt::make<FilteredSearchResult>(nullptr, nullptr, nullptr, RS_(L"SettingsSearch_RegexBudgetExceeded"));
     }
 
     // Creates a FilteredSearchResult with the given search index entry and runtime object.
@@ -300,7 +313,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                                                                                                    const IVectorView<Editor::FolderEntryViewModel> ntmFolderVMs,
                                                                                                    const IVectorView<Editor::ColorSchemeViewModel> colorSchemeVMs,
                                                                                                    const IVectorView<Editor::ExtensionPackageViewModel> extensionPkgVMs,
-                                                                                                   const IVectorView<Editor::CommandViewModel> commandVMs)
+                                                                                                   const IVectorView<Editor::CommandViewModel> commandVMs,
+                                                                                                   const SettingsSearchOptions options)
     {
         // Snapshot the current index so that Reset() can safely swap
         // it without invalidating pointers used by this search.
@@ -317,12 +331,53 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // The search can be cancelled at any time by the caller.
         // Get a token to check for cancellation as we go.
         auto cancellationToken = co_await get_cancellation_token();
-        const auto filter = fzf::matcher::ParsePattern(std::wstring_view{ query });
+        const auto filter = options.UseRegex ?
+                                std::optional<fzf::matcher::Pattern>{} :
+                                std::optional{ fzf::matcher::ParsePattern(std::wstring_view{ query }) };
+        const auto regexDeadline = std::chrono::steady_clock::now() + RegexSearchBudget;
+        bool regexBudgetExpired{ false };
+
+        // Returns a score only when text matches the selected search mode. Regex
+        // matching uses the exact ICU engine and fixed limits shown in the builder.
+        const auto matchText = [&](const std::wstring_view text) -> std::optional<int> {
+            if (!options.UseRegex)
+            {
+                if (const auto match = fzf::matcher::Match(text, *filter))
+                {
+                    return match->Score;
+                }
+                return std::nullopt;
+            }
+
+            if (regexBudgetExpired || std::chrono::steady_clock::now() >= regexDeadline)
+            {
+                regexBudgetExpired = true;
+                return std::nullopt;
+            }
+
+            const auto evaluated = ::Microsoft::Terminal::Control::RegexBuilderEngine::Evaluate(query, text, options.RegexFlags);
+            if (std::chrono::steady_clock::now() >= regexDeadline)
+            {
+                regexBudgetExpired = true;
+                return std::nullopt;
+            }
+            if (!evaluated.Succeeded() || evaluated.Matches.empty())
+            {
+                return std::nullopt;
+            }
+
+            // Prefer an early, longer match while retaining the existing field
+            // weighting below. Every regex match clears the fuzzy-search threshold.
+            const auto& range = evaluated.Matches.front().Range;
+            const auto startBonus = static_cast<int>(std::min<size_t>(500, text.size() - std::min(text.size(), range.Start)));
+            const auto lengthBonus = static_cast<int>(std::min<size_t>(100, range.Length));
+            return MinimumMatchScore + startBonus + lengthBonus;
+        };
 
         std::vector<std::pair<int, Editor::FilteredSearchResult>> scoredResults;
         for (const auto& entry : index->mainIndex)
         {
-            if (cancellationToken())
+            if (cancellationToken() || regexBudgetExpired)
             {
                 break;
             }
@@ -333,9 +388,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 if (searchTextOpt.has_value())
                 {
-                    if (const auto match = fzf::matcher::Match(searchTextOpt.value(), filter))
+                    if (const auto score = matchText(std::wstring_view{ searchTextOpt.value() }))
                     {
-                        bestScore = std::max(bestScore, match->Score * weight);
+                        bestScore = std::max(bestScore, *score * weight);
                     }
                 }
             }
@@ -357,24 +412,24 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         auto appendRuntimeObjectResults = [&](const auto& runtimeObjectList, const std::vector<LocalizedIndexEntry>& searchIndex, const auto& partialSearchIndexEntry) {
             for (const auto& runtimeObj : runtimeObjectList)
             {
-                if (cancellationToken())
+                if (cancellationToken() || regexBudgetExpired)
                 {
                     break;
                 }
 
                 // Check for direct runtime object name match first
                 const auto& objName = runtimeObj.Name();
-                const auto objNameMatch = fzf::matcher::Match(objName, filter);
-                if (objNameMatch && objNameMatch->Score >= MinimumMatchScore)
+                const auto objNameMatch = matchText(std::wstring_view{ objName });
+                if (objNameMatch && *objNameMatch >= MinimumMatchScore)
                 {
                     // navigates to runtime object main page (i.e. "PowerShell" Profiles_Base page)
-                    scoredResults.emplace_back(objNameMatch->Score * WeightRuntimeObjectMatch,
+                    scoredResults.emplace_back(*objNameMatch * WeightRuntimeObjectMatch,
                                                FilteredSearchResult::CreateRuntimeObjectItem(index, &partialSearchIndexEntry, runtimeObj));
                 }
 
                 for (const auto& entry : searchIndex)
                 {
-                    if (cancellationToken())
+                    if (cancellationToken() || regexBudgetExpired)
                     {
                         break;
                     }
@@ -387,13 +442,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                         {
                             // Score for combined text: "<searchable field> <runtime object name>"
                             const auto combinedText = fmt::format(L"{} {}", std::wstring_view{ searchTextOpt.value() }, std::wstring_view{ objName });
-                            const auto combinedMatch = fzf::matcher::Match(combinedText, filter);
+                            const auto combinedMatch = matchText(combinedText);
                             if (!combinedMatch)
                             {
                                 continue;
                             }
 
-                            const auto settingMatch = fzf::matcher::Match(searchTextOpt.value(), filter);
+                            if (options.UseRegex)
+                            {
+                                bestScore = std::max(bestScore, *combinedMatch);
+                                continue;
+                            }
+
+                            const auto settingMatch = matchText(std::wstring_view{ searchTextOpt.value() });
 
                             // Scoring:
                             // 1. require EITHER the runtime object OR the setting to match the query independently,
@@ -402,16 +463,16 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                             // 3. combined match scores higher than runtime object alone (setting must contribute to the match)
                             //   NOTE: don't compare to settingMatch! This allows "font size" to show results for all profiles
                             const auto hasIndependentMatch = objNameMatch || settingMatch;
-                            const auto hasStrongCombinedMatch = combinedMatch->Score >= MinimumMatchScore * 3;
+                            const auto hasStrongCombinedMatch = *combinedMatch >= MinimumMatchScore * 3;
                             if (!hasIndependentMatch && !hasStrongCombinedMatch)
                             {
                                 continue;
                             }
 
-                            if (combinedMatch->Score > (objNameMatch ? objNameMatch->Score : 0))
+                            if (*combinedMatch > objNameMatch.value_or(0))
                             {
-                                bestScore = std::max(combinedMatch->Score,
-                                                     settingMatch ? settingMatch->Score : 0);
+                                bestScore = std::max(*combinedMatch,
+                                                     settingMatch.value_or(0));
                             }
                         }
                     }
@@ -434,15 +495,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         auto appendSimpleRuntimeObjectResults = [&](const auto& runtimeObjectList, const LocalizedIndexEntry& indexEntry, auto getDisplayName) {
             for (const auto& runtimeObj : runtimeObjectList)
             {
-                if (cancellationToken())
+                if (cancellationToken() || regexBudgetExpired)
                 {
                     break;
                 }
 
-                if (const auto match = fzf::matcher::Match(getDisplayName(runtimeObj), filter); match && match->Score >= MinimumMatchScore)
+                if (const auto score = matchText(std::wstring_view{ getDisplayName(runtimeObj) }); score && *score >= MinimumMatchScore)
                 {
                     // navigates to runtime object page (i.e. "Copy Text" --> Actions > EditAction page)
-                    scoredResults.emplace_back(match->Score * WeightRuntimeObjectMatch,
+                    scoredResults.emplace_back(*score * WeightRuntimeObjectMatch,
                                                FilteredSearchResult::CreateRuntimeObjectItem(index, &indexEntry, runtimeObj));
                 }
             }
@@ -453,7 +514,13 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         // must be IInspectable to be used as ItemsSource in XAML
         std::vector<Windows::Foundation::IInspectable> results;
-        if (scoredResults.empty())
+        if (regexBudgetExpired)
+        {
+            // Partial results would look authoritative even though evaluation
+            // stopped. Replace them with a localized, non-navigable status.
+            results.emplace_back(FilteredSearchResult::CreateRegexBudgetExceededItem());
+        }
+        else if (scoredResults.empty())
         {
             // Explicitly show "no results"
             results.emplace_back(FilteredSearchResult::CreateNoResultsItem(query));

@@ -37,6 +37,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         L"ru",
         L"sr-Cyrl-RS",
         L"uk-UA",
+        L"yue-HK",
         L"zh-Hans",
         L"zh-Hant",
     };

@@ -9,6 +9,7 @@
              xmlns:local="using:Microsoft.Terminal.Settings.Editor"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:model="using:Microsoft.Terminal.Settings.Model"
+             xmlns:terminalControl="using:Microsoft.Terminal.Control"
              xmlns:mtu="using:Microsoft.Terminal.UI"
              xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
              mc:Ignorable="d">
@@ -21,12 +22,17 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid ColumnSpacing="12">
+    <Grid ColumnSpacing="12" RowSpacing="4">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="auto" />
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
         <!--  Icon Type  -->
         <ComboBox x:Uid="IconPicker_IconType"
@@ -41,7 +47,8 @@
         </ComboBox>
 
         <!--  Built-In Icon  -->
-        <AutoSuggestBox x:Uid="IconPicker_BuiltInIcon"
+        <AutoSuggestBox x:Name="BuiltInIconBox"
+                        x:Uid="IconPicker_BuiltInIcon"
                         Grid.Column="1"
                         GotFocus="BuiltInIconPicker_GotFocus"
                         ItemsSource="{x:Bind FilteredBuiltInIconList, Mode=OneWay}"
@@ -68,6 +75,23 @@
                 </DataTemplate>
             </AutoSuggestBox.ItemTemplate>
         </AutoSuggestBox>
+
+        <terminalControl:RegexSearchBuilder x:Name="BuiltInIconRegexBuilder"
+                                            Grid.Row="1"
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            HorizontalAlignment="Right"
+                                            SearchChanged="BuiltInIconRegexBuilder_SearchChanged"
+                                            Visibility="{x:Bind UsingBuiltInIcon, Mode=OneWay}" />
+        <TextBlock x:Name="BuiltInIconFilterStatus"
+                   x:Uid="IconPicker_BuiltInIconFilterStatus"
+                   Grid.Row="2"
+                   Grid.Column="1"
+                   Grid.ColumnSpan="2"
+                   AutomationProperties.LiveSetting="Polite"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   TextWrapping="WrapWholeWords"
+                   Visibility="Collapsed" />
 
         <!--  Image (File) Icon  -->
         <TextBox x:Uid="IconPicker_ImagePathBox"

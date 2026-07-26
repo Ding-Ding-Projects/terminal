@@ -435,6 +435,7 @@
         "nextTab",
         "openAbout",
         "openCWD",
+        "openInGitHubDesktop",
         "openNewTabDropdown",
         "openSettings",
         "openSystemMenu",
@@ -2637,6 +2638,110 @@
           ],
           "description": "Sets an override for the app's preferred language, expressed as a BCP-47 language tag like en-US.",
           "default": null
+        },
+        "interface.languageMode": {
+          "default": "english",
+          "description": "Selects the fork interface language presentation: English, playful Hong Kong Cantonese, or a compact bilingual layout.",
+          "enum": [
+            "english",
+            "cantonese",
+            "bilingual"
+          ],
+          "type": "string"
+        },
+        "interface.funnyLevel.english": {
+          "default": 1,
+          "description": "Scales the playfulness of English interface copy without changing the meaning or severity of messages.",
+          "minimum": 1,
+          "maximum": 5,
+          "type": "integer"
+        },
+        "interface.funnyLevel.cantonese": {
+          "default": 3,
+          "description": "Scales the playfulness of Hong Kong Cantonese interface copy without changing the meaning or severity of messages.",
+          "minimum": 1,
+          "maximum": 5,
+          "type": "integer"
+        },
+        "interface.density": {
+          "default": "comfortable",
+          "description": "Sets the Material interface density while retaining accessible control targets.",
+          "enum": [
+            "compact",
+            "comfortable",
+            "spacious"
+          ],
+          "type": "string"
+        },
+        "interface.accentColor": {
+          "default": "#6750A4",
+          "description": "Sets the Material seed color in #RRGGBB or #AARRGGBB form; chrome colors are normalized to opaque for deterministic contrast.",
+          "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+          "type": "string"
+        },
+        "interface.font.face": {
+          "default": "Segoe UI Variable",
+          "description": "Sets the interface font family. A CJK-safe system fallback is used when the face is unavailable.",
+          "type": "string"
+        },
+        "interface.font.sizeScale": {
+          "default": 1.0,
+          "description": "Scales interface type independently from terminal text.",
+          "minimum": 0.8,
+          "maximum": 1.5,
+          "type": "number"
+        },
+        "interface.font.weight": {
+          "default": 400,
+          "description": "Sets the preferred interface font weight.",
+          "minimum": 100,
+          "maximum": 900,
+          "multipleOf": 100,
+          "type": "integer"
+        },
+        "interface.cornerRadius": {
+          "default": 20.0,
+          "description": "Sets the base Material corner radius in effective pixels.",
+          "minimum": 0,
+          "maximum": 32,
+          "type": "number"
+        },
+        "interface.spacingScale": {
+          "default": 1.0,
+          "description": "Scales Material surface spacing.",
+          "minimum": 0.75,
+          "maximum": 1.5,
+          "type": "number"
+        },
+        "interface.elementOverrides": {
+          "default": "{}",
+          "description": "Stores bounded JSON appearance overrides for individual interface elements.",
+          "maxLength": 16384,
+          "type": "string"
+        },
+        "integration.externalEditorPath": {
+          "default": "",
+          "description": "Sets an absolute external-editor executable path. When empty, the fork detects a supported installed editor.",
+          "type": "string"
+        },
+        "integration.githubDesktopPath": {
+          "default": "",
+          "description": "Overrides automatic GitHub Desktop discovery with an absolute github CLI or GitHubDesktop.exe path.",
+          "type": "string"
+        },
+        "history.retention": {
+          "default": 100,
+          "description": "Sets the number of isolated local settings revisions retained by the app.",
+          "minimum": 1,
+          "maximum": 500,
+          "type": "integer"
+        },
+        "notifications.historyLimit": {
+          "default": 100,
+          "description": "Sets the number of non-blocking notification records retained locally.",
+          "minimum": 1,
+          "maximum": 500,
+          "type": "integer"
         },
         "theme": {
           "default": "dark",

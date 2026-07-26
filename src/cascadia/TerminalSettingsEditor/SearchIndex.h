@@ -5,6 +5,7 @@
 
 #include "FilteredSearchResult.g.h"
 #include "GeneratedSettingsIndex.g.h"
+#include "../TerminalControl/RegexBuilderEngine.h"
 #include <til/generational.h>
 #include "..\fzf\fzf.h"
 
@@ -12,6 +13,12 @@ class ScopedResourceLoader;
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 {
+    struct SettingsSearchOptions
+    {
+        bool UseRegex{ false };
+        ::Microsoft::Terminal::Control::RegexBuilderFlags RegexFlags;
+    };
+
     const ScopedResourceLoader& EnglishOnlyResourceLoader() noexcept;
 
     // Wrapper for IndexEntry objects.
@@ -56,6 +63,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             _secondaryLabel{ secondaryLabel } {}
 
         static Editor::FilteredSearchResult CreateNoResultsItem(const winrt::hstring& query);
+        static Editor::FilteredSearchResult CreateRegexBudgetExceededItem();
         static Editor::FilteredSearchResult CreateRuntimeObjectItem(std::shared_ptr<const IndexData> indexData, const LocalizedIndexEntry* searchIndexEntry, const Windows::Foundation::IInspectable& runtimeObj);
 
         hstring ToString() { return AccessibleName(); }
@@ -100,7 +108,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                                                                                                                                                  const Windows::Foundation::Collections::IVectorView<Editor::FolderEntryViewModel> ntmFolderVMs,
                                                                                                                                                  const Windows::Foundation::Collections::IVectorView<Editor::ColorSchemeViewModel> colorSchemeVMs,
                                                                                                                                                  const Windows::Foundation::Collections::IVectorView<Editor::ExtensionPackageViewModel> extensionPkgVMs,
-                                                                                                                                                 const Windows::Foundation::Collections::IVectorView<Editor::CommandViewModel> commandVMs);
+                                                                                                                                                 const Windows::Foundation::Collections::IVectorView<Editor::CommandViewModel> commandVMs,
+                                                                                                                                                 const SettingsSearchOptions options = {});
 
     private:
         SearchIndex() = default;

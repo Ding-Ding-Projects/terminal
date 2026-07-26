@@ -1,0 +1,64 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Control
+{
+    enum RegexBuilderValidationStatus
+    {
+        Success,
+        PatternTooLong,
+        SampleTooLong,
+        SyntaxError,
+        RuntimeError,
+    };
+
+    struct RegexBuilderOptions
+    {
+        Boolean CaseInsensitive;
+        Boolean Multiline;
+        Boolean DotAll;
+        Boolean Comments;
+    };
+
+    struct RegexMatchRange
+    {
+        UInt32 Start;
+        UInt32 Length;
+    };
+
+    runtimeclass RegexBuilderEvaluation
+    {
+        RegexBuilderValidationStatus Status { get; };
+        String ErrorName { get; };
+        Windows.Foundation.Collections.IVectorView<RegexMatchRange> MatchRanges { get; };
+    };
+
+    runtimeclass RegexBuilderAppliedEventArgs
+    {
+        String Pattern { get; };
+        String SampleText { get; };
+        RegexBuilderOptions Options { get; };
+    };
+
+    [default_interface] runtimeclass RegexSearchBuilder : Windows.UI.Xaml.Controls.UserControl
+    {
+        RegexSearchBuilder();
+
+        String Pattern;
+        String SampleText;
+        RegexBuilderOptions Options;
+        Boolean RegexEnabled;
+        Boolean ShowModeToggle;
+
+        RegexBuilderValidationStatus ValidationStatus { get; };
+        String ValidationMessage { get; };
+
+        Boolean ContainsFocus();
+        Boolean FlyoutOpen();
+        void Open();
+        RegexBuilderEvaluation Evaluate(String sampleText);
+
+        event Windows.Foundation.TypedEventHandler<RegexSearchBuilder, RegexBuilderAppliedEventArgs> Applied;
+        event Windows.Foundation.TypedEventHandler<RegexSearchBuilder, Object> SearchChanged;
+    };
+}
