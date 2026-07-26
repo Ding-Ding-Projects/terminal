@@ -6,6 +6,7 @@ Last updated: 2026-07-26
 
 - Source task branch before integration: `codex/global-instructions-material-github`
 - Baseline commit: `4f225a56aff245bbb9d1400f266c20e1747cc580`
+- Verified feature commit: `9f061b5525a39f8507bf16fcf24178cba4341030`
 - Target branch: `main`
 - Repository: `Ding-Ding-Projects/terminal`
 - Status: implementation and local verification are complete. Default-branch,
