@@ -7,7 +7,7 @@ Microsoft Windows Terminal roadmap or promise an upstream release. Items are
 complete only when their implementation, tests, documentation, default-branch
 integration, remote push, and release evidence are all verified.
 
-## Implemented locally; delivery pending
+## Implementation complete (local verification passed 2026-07-26); release gate pending
 
 - Material Design 3-inspired appearance settings with persisted density,
   accent, font, radius, spacing, and per-element overrides.
@@ -60,3 +60,4 @@ The repository retains Microsoft project roadmaps for historical context:
 - [Terminal 2022 roadmap](./doc/roadmap-2022.md)
 - [Terminal 2.0 roadmap](./doc/terminal-v2-roadmap.md)
 - [Terminal 1.0 roadmap](./doc/terminal-v1-roadmap.md)
+
